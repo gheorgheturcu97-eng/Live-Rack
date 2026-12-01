@@ -6,7 +6,8 @@ target_sources(liverig_tests PRIVATE
     VirtualAudioDevice.cpp
     CoreTests.cpp
     EngineIntegrationTests.cpp
-    PluginTests.cpp)
+    PluginTests.cpp
+    BuiltinPluginTests.cpp)
 
 target_include_directories(liverig_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 liverig_add_engine(liverig_tests)

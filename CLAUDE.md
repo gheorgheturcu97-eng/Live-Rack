@@ -56,7 +56,8 @@ src/engine/    Module A, audio engine (no GUI deps)
   ChannelMap           output<-input routing; sendInputTo() for input-centric edits
   ChannelChains        PluginSlot / ChainSnapshot
   MeterBank, MeterMath, PerformanceMonitor, EngineConfig, DeviceDiscovery
-src/plugins/   Module B control side: ChannelFxRack (chains, bypass, names, persistence, async restore)
+src/plugins/   Module B control side: ChannelFxRack (chains, bypass, names, persistence, async restore);
+               BuiltinPlugins: LiveRig's own vocal effects (Gate, Voice EQ, De-Esser, Compressor, Reverb)
 src/session/   SettingsStore (JSON, schemaVersion 1; temp file + replace) — precursor of Module H
 src/app/       JUCE GUI: MainComponent, ChannelsPanel (Channels tab + chain editor + plugin windows),
                RoutingPanel (Outputs tab), MeterBankComponent, PluginCatalog (scan/manager), LiveRigLookAndFeel
@@ -113,7 +114,9 @@ heap allocation or deallocation, blocking logging, anything with unbounded time.
 - Phase 3 plugin hosting core done: Channels tab (name / FX / BYP / Send to), chain editor, plugin windows,
   plugin manager with Scan buttons, persistence + autosave. **No real AU/VST3 plugin tested yet.**
 - Windows: builds + tests pass on CI; not yet run on the Windows PC with the QU-32.
-- 585 test assertions, all passing; ThreadSanitizer clean (as of Phase 1).
+- Built-in vocal effects (format "LiveRig") added; listed first in "+ Add plugin". Not yet heard on real voices.
+- Mac hardware: "QU-32 Audio" at 48000/64 running, input confirmed, reported latency 3.83 ms, 0 dropouts (short run).
+- 634 test assertions, all passing; ThreadSanitizer clean (as of Phase 1).
 
 ## Next steps (agree with the user before starting a large one)
 

@@ -56,6 +56,15 @@ destroyed off the message thread**.
 
 **Not covered:** any real AU / VST3 plugin.
 
+### Built-in effect tests (`tests/BuiltinPluginTests.cpp`)
+
+Measured on synthetic sines at 48 kHz: EQ flat by default, HPF at 120 Hz attenuates 40 Hz by > 30 dB,
+1 kHz unaffected, +6 dB presence at 3 kHz; compressor unity below threshold, 12 ± 1.5 dB reduction
+for 16 dB over threshold at 4:1, makeup; de-esser −12 dB at its centre with 12 dB range, 500 Hz
+unchanged, transparent when not triggered; gate open above threshold, −Range below; reverb tail
+after an impulse; state round trip; full 5-effect chain in the rack: 0 heap operations over 200 blocks.
+UI path checked under Xvfb: LiveRig menu lists the 5 effects, adding works, parameter window opens.
+
 ### Integration tests (`tests/EngineIntegrationTests.cpp`)
 
 These use the real `juce::AudioDeviceManager` and `AudioEngine` with a
@@ -92,6 +101,7 @@ had no inputs. That was fixed.)
 | `ctest` Release | 3/3 passed |
 | Full suite, Release | 508 assertions passed, 0 failed, 48 test groups (Phase 1) |
 | Full suite after Windows + plugin work | **585 assertions passed, 0 failed, 65 test groups**, 5 consecutive runs |
+| After built-in effects | **634 assertions passed, 0 failed, 73 test groups** |
 | **Windows x64, MSVC, GitHub Actions** | configure + build + ctest **passed** (run on commit c5e8309; packaging step then fixed) |
 | Integration repeated 20× (Release) | 20/20 passed |
 | Full suite under **ThreadSanitizer** (GCC, Debug) | 508 passed, **0 TSan warnings** |

@@ -13,8 +13,14 @@ Implemented:
 - App: Channels tab, chain editor window, plugin editor windows (generic editor fallback), plugin manager with explicit Scan buttons and dead-man's-pedal blacklist, autosave.
 - Tests: 15 new test groups with in-memory test plugins (see TESTING.md).
 
+Built-in vocal effects (`src/plugins/BuiltinPlugins`, format "LiveRig", always available, also on Windows):
+LR Gate, LR Voice EQ (24 dB/oct HPF + low shelf + presence peak + air shelf), LR De-Esser
+(dynamic band reduction), LR Compressor (soft knee, stereo-linked), LR Reverb (juce::Reverb).
+Original DSP, RBJ biquads computed in place, no allocation in processBlock (tested). Generic
+parameter windows (no custom editors yet), no gain-reduction meters yet.
+
 Not yet done / limits:
-- **No real AU/VST3 plugin has been loaded yet.** Compatibility unknown until tested on the Mac with the plugins actually used.
+- **No real third-party AU/VST3 plugin has been loaded yet.** Compatibility unknown until tested on the Mac with the plugins actually used.
 - No crash isolation: plugins are in-process.
 - No latency compensation between channels (each processed channel is independent; reported latency shown).
 - No per-plugin CPU measurement; overall engine DSP load includes plugins.
@@ -40,7 +46,7 @@ Phase 2 must not start before then.
 
 | Platform | Status |
 |---|---|
-| macOS arm64 (Mac mini M4 Pro) | **Built and run by the user.** Core Audio lists the mixer as **"QU-32 Audio"**, 32 in / 32 out, 48000 Hz and 64-sample buffer offered. **User confirmed input signal arrives.** Output path, stability and latency not yet tested. |
+| macOS arm64 (Mac mini M4 Pro) | **Built and run by the user.** "QU-32 Audio" running at 48000 / 64: input signal confirmed, 0 dropouts in a short run, reported latency 3.83 ms (see HARDWARE_VALIDATION log). The user's copy was still the Phase 1 build at that time. Output path, stability and measured latency not yet tested. |
 | Windows x64 | ASIO + WASAPI, A&H Qu ASIO driver-name detection, "Driver panel" button, driver-side buffer/rate change warning, MSVC static runtime. **Builds with MSVC and all automated tests pass on GitHub Actions (windows-latest).** Not yet run on a Windows PC with the QU-32. Attempted MinGW cross-compile: rejected by JUCE (`MinGW is not supported`), so the Windows build needs MSVC (local VS 2022 or GitHub Actions). |
 | Linux x86_64 (dev VM) | builds, all tests pass (522 assertions) |
 

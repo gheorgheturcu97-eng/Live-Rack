@@ -119,7 +119,8 @@ Build first (see README). Then, with the QU-32 connected:
 
 | Date | Step | macOS / build | Buffer | Result | xruns | Notes |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 2026-12-01 | 4.1 | Mac mini M4 Pro, Phase 1 GUI | — | PASS | — | Device listed as **"QU-32 Audio"**, 32 in / 32 out, 48000 Hz offered (user photo) |
+| 2026-12-01 | 4.3 / 4.8 | Mac mini M4 Pro, Phase 1 GUI | 64 | PASS (inputs) | driver n/a, total 0 | Running at 48000/64; signal on several inputs; driver-**reported** latency in 92 + out 92 = 184 samples (3.83 ms, not measured); engine DSP load avg 0.7 %, peak 3.2 %; 0 timing anomalies; max callback interval 1.41 ms over 13,411 callbacks (~18 s). Outputs muted: output path not yet tested. |
 
 ---
 

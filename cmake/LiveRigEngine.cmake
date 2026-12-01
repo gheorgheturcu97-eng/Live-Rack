@@ -17,7 +17,8 @@ set(LIVERIG_ENGINE_SOURCES
     ${LIVERIG_SRC_DIR}/engine/DeviceDiscovery.cpp
     ${LIVERIG_SRC_DIR}/engine/AudioEngine.cpp
     ${LIVERIG_SRC_DIR}/session/SettingsStore.cpp
-    ${LIVERIG_SRC_DIR}/plugins/ChannelFxRack.cpp)
+    ${LIVERIG_SRC_DIR}/plugins/ChannelFxRack.cpp
+    ${LIVERIG_SRC_DIR}/plugins/BuiltinPlugins.cpp)
 
 function(liverig_add_engine target)
     target_sources(${target} PRIVATE ${LIVERIG_ENGINE_SOURCES})

@@ -1,6 +1,8 @@
 #include "PluginCatalog.h"
 #include "LiveRigLookAndFeel.h"
 
+#include "plugins/BuiltinPlugins.h"
+
 namespace liverig
 {
 
@@ -52,13 +54,16 @@ void PluginCatalog::save()
 
 juce::Array<juce::PluginDescription> PluginCatalog::getEffects() const
 {
-    juce::Array<juce::PluginDescription> effects;
+    juce::Array<juce::PluginDescription> effects = builtin::descriptions(); // LiveRig's own, always available
     for (const auto& d : known.getTypes())
         if (! d.isInstrument && d.numInputChannels > 0)
             effects.add (d);
 
-    std::sort (effects.begin(), effects.end(), [] (const auto& a, const auto& b)
+    std::stable_sort (effects.begin(), effects.end(), [] (const auto& a, const auto& b)
     {
+        // LiveRig's own effects first, in vocal-chain order (as listed by builtin::descriptions)
+        const bool aOwn = a.pluginFormatName == builtin::kFormatName, bOwn = b.pluginFormatName == builtin::kFormatName;
+        if (aOwn || bOwn) return aOwn && ! bOwn;
         return a.manufacturerName.compareIgnoreCase (b.manufacturerName) < 0
             || (a.manufacturerName.equalsIgnoreCase (b.manufacturerName) && a.name.compareIgnoreCase (b.name) < 0);
     });
@@ -69,6 +74,14 @@ ChannelFxRack::Factory PluginCatalog::makeFactory()
 {
     return [this] (const juce::PluginDescription& d, double sr, int block, ChannelFxRack::CreationCallback cb)
     {
+        if (d.pluginFormatName == builtin::kFormatName)
+        {
+            auto p = builtin::create (d.name);
+            const auto error = p == nullptr ? "Unknown LiveRig effect '" + d.name + "'" : juce::String();
+            cb (std::move (p), error);
+            return;
+        }
+
         formats.createPluginInstanceAsync (d, sr, block,
             [cb] (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String& error)
             {
