@@ -45,6 +45,7 @@ private:
     // Order matters: the engine must be destroyed before the device manager.
     juce::AudioDeviceManager deviceManager;
     MultitrackRecorder recorder;   // declared before the engine: outlives the audio callback
+    TakeStreamer soundcheckPlayer; // idem
     AudioEngine engine { deviceManager };
     SettingsStore settingsStore { SettingsStore::defaultLocation() };
     PluginCatalog catalog;
@@ -66,7 +67,7 @@ private:
     MeterBankComponent outputMeters { engine.getProcessor().getOutputMeters(), "OUTPUTS (to device, post-mute)" };
     RoutingPanel routingPanel;
     ChannelsPanel channelsPanel { engine, rack, catalog };
-    RecordingsPanel recordingsPanel { recorder, makeRecordingHost() };
+    RecordingsPanel recordingsPanel { recorder, soundcheckPlayer, makeRecordingHost() };
     RecordingsPanel::Host makeRecordingHost();
     juce::TabbedComponent tabs { juce::TabbedButtonBar::TabsAtTop };
     int autosaveCounter = 0;

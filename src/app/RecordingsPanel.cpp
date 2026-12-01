@@ -13,10 +13,30 @@ static juce::String formatTime (double seconds)
     return juce::String::formatted ("%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);
 }
 
-RecordingsPanel::RecordingsPanel (MultitrackRecorder& r, Host h) : recorder (r), host (std::move (h))
+RecordingsPanel::RecordingsPanel (MultitrackRecorder& r, TakeStreamer& p, Host h)
+    : recorder (r), player (p), host (std::move (h))
 {
-    for (auto* b : { &recButton, &armNamedButton, &armAllButton, &armNoneButton, &openButton, &folderButton, &refreshButton })
+    for (auto* b : { &recButton, &armNamedButton, &armAllButton, &armNoneButton, &openButton, &folderButton, &refreshButton, &playButton })
         addAndMakeVisible (*b);
+
+    playButton.setTooltip ("Virtual soundcheck: plays the selected recording back to the mixer over USB, each track on the "
+                           "output with its own channel number. On the QU-32 set those channels' source to USB.");
+    playButton.onClick = [this] { togglePlayToMixer(); };
+
+    playPosition.setRange (0.0, 1.0, 0.0);
+    playPosition.setColour (juce::Slider::trackColourId, P::amber.withAlpha (0.35f));
+    playPosition.onDragEnd = [this]
+    {
+        if (! player.isLoaded()) return;
+        const bool wasPlaying = player.isPlaying();
+        player.seekSeconds (playPosition.getValue() * player.getLengthSeconds());
+        if (wasPlaying) player.start();
+    };
+    addAndMakeVisible (playPosition);
+
+    playLabel.setColour (juce::Label::textColourId, P::amber);
+    playLabel.setFont (juce::FontOptions (12.0f));
+    addAndMakeVisible (playLabel);
 
     recButton.setTooltip ("Start / stop multitrack recording of the armed channels (one WAV per channel)");
     recButton.onClick = [this] { toggleRecording(); };
@@ -156,8 +176,53 @@ void RecordingsPanel::setState (const juce::var& state)
     rebuildArmButtons();
 }
 
+void RecordingsPanel::togglePlayToMixer()
+{
+    if (player.isPlaying())
+    {
+        player.stop();
+        return;
+    }
+
+    if (recorder.isRecording())
+    {
+        lastError = "Stop the recording before playing back to the mixer.";
+        return;
+    }
+    if (! host.isEngineRunning())
+    {
+        lastError = "Open the audio device first (top of the window).";
+        return;
+    }
+
+    const int row = takeList.getSelectedRow();
+    if (row < 0 || row >= takes.size())
+    {
+        lastError = "Select a recording in the list first.";
+        return;
+    }
+
+    if (! player.isLoaded() || player.getTitle() != takes[row].title)
+    {
+        if (auto r = player.load (takes[row], 4096); r.failed())
+        {
+            lastError = r.getErrorMessage();
+            return;
+        }
+    }
+
+    lastError.clear();
+    player.start();
+}
+
 void RecordingsPanel::toggleRecording()
 {
+    if (player.isPlaying())
+    {
+        lastError = "Stop the playback to the mixer before recording.";
+        return;
+    }
+
     if (recorder.isRecording())
     {
         recorder.stop();
@@ -210,6 +275,25 @@ void RecordingsPanel::timerCallback()
     recButton.setButtonText (rec ? "STOP" : "REC");
     recButton.setColour (juce::TextButton::buttonColourId, rec ? P::dangerRed : P::dangerRed.darker (0.6f));
     timeLabel.setText (formatTime (rec ? recorder.getRecordedSeconds() : 0.0), juce::dontSendNotification);
+
+    const bool playing = player.isPlaying();
+    playButton.setButtonText (playing ? "Stop playback" : "Play to mixer (USB)");
+    playButton.setColour (juce::TextButton::buttonColourId, playing ? P::safeGreen
+                                                                    : findColour (juce::TextButton::buttonColourId));
+    if (player.isLoaded())
+    {
+        if (! playPosition.isMouseButtonDown() && player.getLengthSeconds() > 0.0)
+            playPosition.setValue (player.getPositionSeconds() / player.getLengthSeconds(), juce::dontSendNotification);
+        playLabel.setText ((playing ? juce::String ("PLAYING TO MIXER  ") : juce::String ("Loaded  "))
+                               + player.getTitle() + "   " + formatTime (player.getPositionSeconds()) + " / "
+                               + formatTime (player.getLengthSeconds())
+                               + (player.getUnderruns() > 0 ? "   gaps: " + juce::String ((juce::int64) player.getUnderruns()) : juce::String()),
+                           juce::dontSendNotification);
+    }
+    else
+    {
+        playLabel.setText ("Select a recording, then 'Play to mixer' for a virtual soundcheck", juce::dontSendNotification);
+    }
     timeLabel.setColour (juce::Label::textColourId, rec ? P::ledRed : P::amber);
 
     int armedCount = 0;
@@ -279,6 +363,11 @@ void RecordingsPanel::resized()
 
     r.removeFromTop (8);
     takesCaption = r.removeFromTop (22);
+    auto playRow = r.removeFromBottom (54);
+    auto playTop = playRow.removeFromTop (30).reduced (0, 2);
+    playButton.setBounds (playTop.removeFromLeft (170).reduced (2, 0));
+    playPosition.setBounds (playTop.reduced (6, 5));
+    playLabel.setBounds (playRow);
     auto buttons = r.removeFromBottom (36).reduced (0, 4);
     openButton.setBounds (buttons.removeFromLeft (120).reduced (2, 0));
     folderButton.setBounds (buttons.removeFromLeft (110).reduced (2, 0));

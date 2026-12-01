@@ -188,6 +188,83 @@ public:
             root.deleteRecursively();
         }
 
+        beginTest ("virtual soundcheck: recorded tracks play back to their own outputs, replacing the live mix");
+        {
+            auto root = tempRoot();
+            MultitrackRecorder rec;
+            MultitrackRecorder::Setup s;
+            s.rootFolder = root;
+            s.tracks = { { 1, "Emi" }, { 3, "Pian" } };
+            expect (rec.start (s).wasOk());
+            constexpr int total = 48000;
+            std::vector<float> a (total), b (total);
+            for (int i = 0; i < total; ++i) { a[(size_t) i] = 0.5f * (float) (i % 480) / 480.0f; b[(size_t) i] = -0.25f; }
+            const float* p[4] = { nullptr, a.data(), nullptr, b.data() };
+            rec.capture (MultitrackRecorder::Tap::dry, p, 4, total);
+            const auto folder = rec.getCurrentTakeFolder();
+            rec.stop();
+
+            TakeStreamer streamer;
+            expect (streamer.load (*TakeInfo::load (folder), 256).wasOk());
+            expectWithinAbsoluteError (streamer.getLengthSeconds(), 1.0, 1e-9);
+
+            PassthroughProcessor proc;
+            proc.setPlayback (&streamer);
+            proc.setRouting (ChannelMap::identity (4));
+            proc.setOutputMuted (false);
+
+            constexpr int block = 64;
+            juce::AudioBuffer<float> in (4, block), out (4, block);
+            for (int c = 0; c < 4; ++c) juce::FloatVectorOperations::fill (in.getWritePointer (c), 0.9f, block); // live signal
+            auto run = [&] { proc.process (in.getArrayOfReadPointers(), 4, out.getArrayOfWritePointers(), 4, block); };
+
+            run();
+            expectEquals (out.getSample (1, 0), 0.9f, "not playing: live routing");
+
+            streamer.start();
+            for (int i = 0; i < 400 && streamer.getPositionSeconds() == 0.0; ++i)
+            {
+                std::this_thread::sleep_for (std::chrono::milliseconds (2));
+                run(); // early blocks may underrun until the reader has filled the buffer
+            }
+
+            long heapOps = 0, checked = 0;
+            float maxErr = 0.0f;
+            for (int blk = 0; blk < 300; ++blk)
+            {
+                const auto posBefore = (juce::int64) std::llround (streamer.getPositionSeconds() * 48000.0);
+                test::ScopedAllocationCounter counter;
+                run();
+                heapOps += counter.count();
+                const auto posAfter = (juce::int64) std::llround (streamer.getPositionSeconds() * 48000.0);
+                if (posAfter == posBefore + block)
+                {
+                    for (int i = 0; i < block; ++i)
+                        maxErr = std::max (maxErr, std::abs (out.getSample (1, i) - a[(size_t) (posBefore + i)]));
+                    expectEquals (out.getSample (3, 0), -0.25f);
+                    expectEquals (out.getSample (0, 0), 0.9f, "outputs without a track keep the live signal");
+                    ++checked;
+                }
+                else
+                {
+                    std::this_thread::sleep_for (std::chrono::milliseconds (1)); // let the reader catch up
+                }
+            }
+            expect (checked > 100, "blocks played: " + juce::String (checked));
+            expect (maxErr < 1.0e-6f, "track samples exact (24-bit): " + juce::String (maxErr));
+            expectEquals (heapOps, 0L, "no heap operations on the audio thread during playback");
+
+            proc.setOutputMuted (true);
+            run();
+            expectEquals (out.getSample (1, 0), 0.0f, "mute silences playback too");
+
+            streamer.seekSeconds (0.5);
+            expect (! streamer.isPlaying());
+            expectWithinAbsoluteError (streamer.getPositionSeconds(), 0.5, 1e-9);
+            streamer.unload();
+            root.deleteRecursively();
+        }
+
         beginTest ("mix math: fader, constant-power pan, mute/solo");
         {
             expectEquals (takemix::faderGain (-60.0f), 0.0f);

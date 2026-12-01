@@ -1,6 +1,7 @@
 #pragma once
 
 #include "recording/MultitrackRecorder.h"
+#include "recording/TakeStreamer.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -23,7 +24,7 @@ public:
         std::function<void()> settingsChanged;
     };
 
-    RecordingsPanel (MultitrackRecorder& recorder, Host host);
+    RecordingsPanel (MultitrackRecorder& recorder, TakeStreamer& player, Host host);
     ~RecordingsPanel() override;
 
     void setNumChannels (int numInputs);
@@ -45,16 +46,21 @@ private:
     void timerCallback() override;
     void toggleRecording();
     void openMixer (int row);
+    void togglePlayToMixer();
     void rebuildArmButtons();
     juce::String labelFor (int channel) const;
 
     MultitrackRecorder& recorder;
+    TakeStreamer& player;
     Host host;
     int numChannels = 32;
     std::array<bool, kMaxChannels> armed {};
 
     juce::TextButton recButton { "REC" }, armNamedButton { "Arm named" }, armAllButton { "Arm all" }, armNoneButton { "Clear" },
-                     openButton { "Open mixer" }, folderButton { "Show files" }, refreshButton { "Refresh" };
+                     openButton { "Open mixer" }, folderButton { "Show files" }, refreshButton { "Refresh" },
+                     playButton { "Play to mixer (USB)" };
+    juce::Slider playPosition { juce::Slider::LinearBar, juce::Slider::NoTextBox };
+    juce::Label playLabel;
     juce::ComboBox tapBox;
     juce::Label timeLabel, statusLabel;
     juce::OwnedArray<juce::TextButton> armButtons;

@@ -203,6 +203,9 @@ void PassthroughProcessor::process (const float* const* inputs, int numInputs,
     const bool isMuted = muted.load (std::memory_order_relaxed);
     const std::uint64_t validInputs = numInputs >= 64 ? ~std::uint64_t (0) : ((std::uint64_t (1) << numInputs) - 1);
 
+    auto* player = playback.load (std::memory_order_relaxed);
+    const auto* played = player != nullptr ? player->pull (numSamples) : nullptr;
+
     for (int o = 0; o < numOutputs; ++o)
     {
         float* out = outputs[o];
@@ -211,7 +214,11 @@ void PassthroughProcessor::process (const float* const* inputs, int numInputs,
 
         juce::FloatVectorOperations::clear (out, numSamples);
 
-        if (! isMuted)
+        if (! isMuted && played != nullptr && (*played)[(size_t) o] != nullptr)
+        {
+            juce::FloatVectorOperations::copy (out, (*played)[(size_t) o], numSamples); // recorded track replaces live mix
+        }
+        else if (! isMuted)
         {
             auto mask = map.getSourceMask (o) & validInputs;
             while (mask != 0)
@@ -238,6 +245,9 @@ void PassthroughProcessor::process (const float* const* inputs, int numInputs,
         // 5. Output metering (post-mute: what is actually sent to the device).
         outputMeters.capture (o, out, numSamples);
     }
+
+    if (player != nullptr)
+        player->endBlock();
 
     for (int i = 0; i < numInputs; ++i)
         appliedGain[(size_t) i] = gainEnd[(size_t) i];

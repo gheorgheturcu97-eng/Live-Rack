@@ -58,7 +58,8 @@ src/engine/    Module A, audio engine (no GUI deps)
   MeterBank, MeterMath, PerformanceMonitor, EngineConfig, DeviceDiscovery
 src/plugins/   Module B control side: ChannelFxRack (chains, bypass, names, persistence, async restore);
                BuiltinPlugins: LiveRig's own vocal effects (Gate, Voice EQ, De-Esser, Compressor, Reverb)
-src/recording/ MultitrackRecorder (RT-safe per-channel WAV recording, TakeInfo), TakeMixer (mix math, export)
+src/recording/ MultitrackRecorder (RT-safe per-channel WAV recording, TakeInfo), TakeMixer (mix math, export),
+               TakeStreamer (virtual soundcheck: take -> device outputs via lock-free FIFOs)
 src/session/   SettingsStore (JSON, schemaVersion 1; temp file + replace) — precursor of Module H
 src/app/       JUCE GUI: MainComponent, ChannelsPanel (Channels tab + chain editor + plugin windows),
                RoutingPanel (Outputs tab), RecordingsPanel (Recordings tab), TakeMixerWindow (waveforms,
@@ -118,7 +119,9 @@ heap allocation or deallocation, blocking logging, anything with unbounded time.
 - Windows: builds + tests pass on CI; not yet run on the Windows PC with the QU-32.
 - Built-in vocal effects (format "LiveRig") added; listed first in "+ Add plugin". Not yet heard on real voices.
 - Mac hardware: "QU-32 Audio" at 48000/64 running, input confirmed, reported latency 3.83 ms, 0 dropouts (short run).
-- Recording + take mixer + vintage UI added (2026-12-01). The user wants a vintage look (no glass).
+- Recording + take mixer + vintage UI added (2026-12-01). User recorded 2 h 14 min / 32 tracks on the Mac.
+  Engine peak DSP load 68 % seen once during that run: investigate.
+- Virtual soundcheck playback ("Play to mixer (USB)") added; not yet tried on the QU-32. The user wants a vintage look (no glass).
 - 719 test assertions, all passing; ThreadSanitizer clean (as of Phase 1).
 
 ## Next steps (agree with the user before starting a large one)

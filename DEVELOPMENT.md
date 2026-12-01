@@ -13,6 +13,14 @@ Implemented:
 - App: Channels tab, chain editor window, plugin editor windows (generic editor fallback), plugin manager with explicit Scan buttons and dead-man's-pedal blacklist, autosave.
 - Tests: 15 new test groups with in-memory test plugins (see TESTING.md).
 
+Virtual soundcheck (2026-12-01): `src/recording/TakeStreamer` plays a take back to the device
+outputs, track recorded from input n -> output n (on the QU-32: set those channels' source to USB).
+Background thread reads WAVs into lock-free FIFOs; the audio thread only pulls; a block with any
+track short of data is silence + counted as a gap (tracks never drift). Outputs with a track carry
+the recording instead of the live mix; mute still silences all. Recordings tab: "Play to mixer (USB)",
+position bar (seek), status. Blocked while recording and vice versa.
+User's first real recording on the Mac: 2 h 14 min, 32 tracks, no dropped blocks shown (photo).
+
 Multitrack recording (2026-12-01): `src/recording/MultitrackRecorder` — one mono 24-bit WAV per
 armed channel, dry or after-plugins tap, written by a background thread through lock-free FIFOs
 (ThreadedWriter); a slow disk drops + counts blocks, never stalls audio. Takes in

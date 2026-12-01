@@ -43,6 +43,7 @@ MainComponent::MainComponent()
     tabs.addTab ("Outputs", juce::Colours::transparentBlack, &routingPanel, false);
     tabs.addTab ("Recordings", juce::Colours::transparentBlack, &recordingsPanel, false);
     engine.getProcessor().setRecorder (&recorder);
+    engine.getProcessor().setPlayback (&soundcheckPlayer);
     addAndMakeVisible (tabs);
 
     pluginsButton.setTooltip ("Scan and manage installed AU / VST3 plugins");
@@ -127,6 +128,7 @@ MainComponent::~MainComponent()
 {
     stopTimer();
     recorder.stop();                // closes the WAV files cleanly
+    soundcheckPlayer.stop();
     saveSettings();                 // includes plugin states
     engine.onStateChanged = nullptr;
     engine.close();
@@ -423,6 +425,10 @@ void MainComponent::updateStatusText()
         if (st.chainSkippedBlocks > 0)
             s << "   chains skipped (block too large): " << (juce::int64) st.chainSkippedBlocks;
         s << "\n";
+
+        if (soundcheckPlayer.isPlaying())
+            s << "PLAYING RECORDING TO MIXER: " << soundcheckPlayer.getTitle()
+              << " (outputs with a recorded track carry the recording, not the live mix)\n";
 
         if (recorder.isRecording())
             s << "RECORDING " << recorder.getNumTracks() << " tracks  " << juce::String (recorder.getRecordedSeconds(), 0) << " s"
