@@ -1,0 +1,5 @@
+build*/
+external/JUCE
+.DS_Store
+*.xcodeproj
+compile_commands.json

@@ -1,0 +1,52 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows x64 (MSVC, ASIO + WASAPI)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build/src/app/LiveRig_artefacts/Release/LiveRig.exe dist/
+          Copy-Item build/src/probe/liverig_probe_artefacts/Release/liverig-probe.exe dist/
+          Copy-Item README.md, docs/HARDWARE_VALIDATION.md dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiveRig-windows-x64
+          path: dist/
+
+  macos:
+    name: macOS arm64 (Apple Clang, Core Audio)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -G Xcode
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp -R build/src/app/LiveRig_artefacts/Release/LiveRig.app dist/
+          cp build/src/probe/liverig_probe_artefacts/Release/liverig-probe dist/
+          cd dist && zip -qr ../LiveRig-macos-arm64.zip . && cd ..
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiveRig-macos-arm64
+          path: LiveRig-macos-arm64.zip

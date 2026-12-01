@@ -1,0 +1,110 @@
+# Development status
+
+**Current phase: 1 — Working audio engine foundation.**
+Software side implemented and tested on Linux. **macOS build and QU-32
+hardware validation pending.** Phase 1 is *not* complete until those pass.
+Phase 2 must not start before then.
+
+## Development environment used (2026-12-01)
+
+| Item | Found |
+|---|---|
+| OS | Ubuntu 24.04.5 LTS, x86_64 cloud VM (**not macOS**) |
+| Compilers | GCC 13.3, Clang 18.1 |
+| Build | CMake 3.28.3, Ninja |
+| Xcode / macOS SDK | **not available** |
+| JUCE | 9.0.6 (latest tag, 2026-11-19), cloned from GitHub |
+| Audio devices | **none** (no `/dev/snd`, no ALSA cards) |
+| QU-32 | **not available** |
+| Git | project not under version control yet |
+
+## Platform status (updated 2026-12-01)
+
+| Platform | Status |
+|---|---|
+| macOS arm64 (Mac mini M4 Pro) | **Built and launched by the user.** Core Audio lists the mixer as **"QU-32 Audio"**, 32 in / 32 out, 48000 Hz and 64-sample buffer offered. Device open / passthrough not yet reported. |
+| Windows x64 | Code ready: ASIO + WASAPI enabled, A&H Qu ASIO driver-name detection, "Driver panel" button, driver-side buffer/rate change warning, MSVC static runtime, CI workflow. **Not compiled with MSVC yet; not run on Windows.** Attempted MinGW cross-compile: rejected by JUCE (`MinGW is not supported`), so the Windows build needs MSVC (local VS 2022 or GitHub Actions). |
+| Linux x86_64 (dev VM) | builds, all tests pass (522 assertions) |
+
+## Implemented (Phase 0 + Phase 1 software)
+
+- Project structure, CMake build (arm64-only, macOS 15 deployment target on Apple; JUCE from `external/JUCE` or FetchContent)
+- **Module A, Audio Engine** (`src/engine/`):
+  - `AudioEngine`: device enumeration, capability query, exact-config open, close, supervision, device guard, same-device auto-reconnect, status
+  - `PassthroughProcessor`: real-time routing, mute, alias-safe, input/output metering
+  - `RtExchange`: lock-free snapshot hand-off to the audio thread
+  - `MeterBank`, `MeterMath`: lock-free level capture, dB and ballistics
+  - `PerformanceMonitor`: measured DSP load, callback intervals, timing anomalies
+  - `ChannelMap`, `EngineConfig`, `DeviceDiscovery` (QU-32 name detection)
+- **Module H precursor** (`src/session/SettingsStore`): last config + routing, JSON, temp-file-and-replace writes
+- **GUI app** (`src/app/`): device/rate/buffer selection, Open/Stop, mute, auto-reconnect and start-muted options, status panel, 2 × meter banks, routing panel (1:1, QU-32 split, clear, per-output source)
+- **liverig-probe**: device listing, headless passthrough run with per-second stats
+- **Tests**: 48 test groups / 508 assertions (unit + virtual-device integration), ThreadSanitizer clean
+- Docs: README, ARCHITECTURE, TESTING, docs/HARDWARE_VALIDATION
+
+## Build status
+
+| Platform | Status |
+|---|---|
+| Linux x86_64, GCC 13, Debug + Release (LTO) | ✅ builds (app, probe, tests) |
+| macOS 15 arm64, Apple Clang / Xcode | ⏳ **not attempted** (no Mac available) |
+
+## Testing results
+
+See TESTING.md. Summary: 508/508 assertions pass in Debug and Release; 20/20
+repeated integration runs pass; ThreadSanitizer reports no races. **No
+hardware tests have been performed.**
+
+## Key findings this phase
+
+1. **JUCE silently reopens a default device** when the current one
+   disappears (`AudioDeviceManager::audioDeviceListChanged`). Without a guard,
+   audio could go to the Mac's speakers or another interface mid-service.
+   LiveRig's guard silences and closes such devices. Test-verified.
+2. **The QU-32 cannot return processed audio to the same channel.** It has no
+   USB insert, and USB returns are fixed 1:1 to Ch 1-32, so each processed
+   input costs two channels. **Max 16 processed inputs on a QU-32.** The
+   project goal "return up to 32 processed channels" is not achievable with
+   this mixer alone. Options: accept ≤16 processed channels; add a second
+   interface or a stagebox and a mixer with USB inserts (e.g. A&H SQ, which
+   supports USB insert send/return); or use a different return path.
+   **This needs a decision from you before Phase 2.**
+3. **USB feedback-loop hazard** with naive 1:1 routing (see HARDWARE_VALIDATION §1).
+   Defaults changed: all outputs unrouted, outputs muted on open.
+
+## Known issues / limitations
+
+- Nothing verified on macOS. Compile errors specific to Apple Clang or the macOS SDK are possible but unlikely (only portable JUCE/C++20 is used).
+- The exact Core Audio name of the QU-32 is unconfirmed; detection uses a pattern.
+- Latency shown is **driver-reported only**. No measured round-trip latency yet.
+- "Timing anomalies" is a heuristic, not a dropout count. Driver xruns come from `getXRunCount()`, whose support on the QU-32's Core Audio driver is unverified.
+- No App Nap / power-management handling yet (macOS may throttle the UI when the app is in the background; the Core Audio I/O thread is not throttled).
+- Device guard identifies devices by type + name. Two identical devices with the same name could not be told apart.
+- Meters are read by one consumer (the UI). A second reader would split the readings.
+- JUCE licence (AGPLv3 or commercial) not yet chosen.
+- Linux builds print a JUCE MIDI assertion on machines without `/dev/snd/seq`. This is harmless and Linux-only.
+
+## Remaining work for Phase 1
+
+1. Build on the Mac mini (README) and fix any macOS-specific compile issues.
+2. Run the hardware procedure (docs/HARDWARE_VALIDATION.md §4.1–4.9, 4.11) and record results.
+3. Implement measured round-trip latency (step 4.10, below), then measure.
+4. Update `isLikelyQu32` if the real device name differs.
+
+## Windows-specific open points
+
+- Confirm the A&H ASIO driver name and that it exposes 32 in / 32 out at 48 kHz.
+- ASIO buffer sizes are usually chosen in the driver panel; LiveRig only
+  accepts sizes the driver reports. Verify which sizes the Qu driver offers.
+- Only one application can usually use an ASIO driver at a time. Close other audio software.
+- Windows power plan "High performance", USB selective suspend off: to be documented after testing.
+
+## Exact next development step
+
+**Add loopback latency measurement to `liverig-probe`:**
+`liverig-probe latency --device NAME --out N --in M`. It emits a short
+impulse on output N and detects it on input M (with a cable or QU-32 routing
+from USB return N to USB send M). It reports measured round-trip samples/ms
+next to the driver-reported figure. Pure detection logic will get unit tests;
+the measurement itself only means something on the hardware. After that, run
+the hardware validation on the Mac and close Phase 1.
