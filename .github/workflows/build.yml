@@ -10,9 +10,9 @@ jobs:
     name: Windows x64 (MSVC, ASIO + WASAPI)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Configure
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+        run: cmake -S . -B build -A x64   # newest installed Visual Studio generator
       - name: Build
         run: cmake --build build --config Release --parallel
       - name: Test
@@ -33,7 +33,7 @@ jobs:
     name: macOS arm64 (Apple Clang, Core Audio)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Configure
         run: cmake -S . -B build -G Xcode
       - name: Build

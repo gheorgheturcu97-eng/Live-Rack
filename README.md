@@ -59,13 +59,13 @@ Xcode project instead: `cmake -S . -B build-xcode -G Xcode`.
 
 ## Build (Windows)
 
-Install **Visual Studio 2022 Community** (free) with the *Desktop development
+Install **Visual Studio 2022 or newer, Community edition** (free) with the *Desktop development
 with C++* workload (includes CMake), and **Git**. Then in the *Developer
 PowerShell for VS 2022*:
 
 ```powershell
 git clone <this repo> LiveRig; cd LiveRig
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake -S . -B build -A x64
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
