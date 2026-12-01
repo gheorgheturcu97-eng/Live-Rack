@@ -58,9 +58,11 @@ src/engine/    Module A, audio engine (no GUI deps)
   MeterBank, MeterMath, PerformanceMonitor, EngineConfig, DeviceDiscovery
 src/plugins/   Module B control side: ChannelFxRack (chains, bypass, names, persistence, async restore);
                BuiltinPlugins: LiveRig's own vocal effects (Gate, Voice EQ, De-Esser, Compressor, Reverb)
+src/recording/ MultitrackRecorder (RT-safe per-channel WAV recording, TakeInfo), TakeMixer (mix math, export)
 src/session/   SettingsStore (JSON, schemaVersion 1; temp file + replace) — precursor of Module H
 src/app/       JUCE GUI: MainComponent, ChannelsPanel (Channels tab + chain editor + plugin windows),
-               RoutingPanel (Outputs tab), MeterBankComponent, PluginCatalog (scan/manager), LiveRigLookAndFeel
+               RoutingPanel (Outputs tab), RecordingsPanel (Recordings tab), TakeMixerWindow (waveforms,
+               faders, monitoring playback, export), MeterBankComponent, PluginCatalog, LiveRigLookAndFeel (vintage style)
 src/probe/     liverig-probe CLI (device listing, headless passthrough run)
 tests/         JUCE UnitTest: CoreTests, PluginTests (in-memory test plugins), EngineIntegrationTests
                (test-only VirtualAudioDevice driving the real AudioDeviceManager), AllocationTracker
@@ -116,15 +118,15 @@ heap allocation or deallocation, blocking logging, anything with unbounded time.
 - Windows: builds + tests pass on CI; not yet run on the Windows PC with the QU-32.
 - Built-in vocal effects (format "LiveRig") added; listed first in "+ Add plugin". Not yet heard on real voices.
 - Mac hardware: "QU-32 Audio" at 48000/64 running, input confirmed, reported latency 3.83 ms, 0 dropouts (short run).
-- 634 test assertions, all passing; ThreadSanitizer clean (as of Phase 1).
+- Recording + take mixer + vintage UI added (2026-12-01). The user wants a vintage look (no glass).
+- 719 test assertions, all passing; ThreadSanitizer clean (as of Phase 1).
 
 ## Next steps (agree with the user before starting a large one)
 
 1. Help the user validate real plugins on the Mac (Apple AUNBandEQ / AUDynamicsProcessor first, then their own).
    Fix whatever real plugins expose (bus layouts, editors, state restore, latency).
-2. **Multitrack recording** (requested): per-channel WAV, pre- and/or post-processing taps, REC button.
-   Audio thread writes into lock-free ring buffers only; a background thread writes files
-   (`juce::AudioFormatWriter::ThreadedWriter` pattern); disk-full / slow-disk must never stall audio.
+2. Multitrack recording: DONE (dry / after-plugins, Recordings tab, take mixer, export). Validate on the Mac
+   with the QU-32 (a real service length recording, check dropped blocks). Ideas: markers, rec level meters.
 3. Loopback latency measurement in `liverig-probe` (impulse out N → detect in M), report as *measured*.
 4. Phase 4 channel rack extras: chain copy/paste/duplicate, chain presets, groups, per-channel meters.
 5. Phase 5 PA Guard, 6 sessions, 7 broadcast, 8 network/Dante investigation, 9-10 personal monitors,

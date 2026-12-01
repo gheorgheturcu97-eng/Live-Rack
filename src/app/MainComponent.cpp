@@ -41,13 +41,15 @@ MainComponent::MainComponent()
     tabs.setOutline (0);
     tabs.addTab ("Channels", juce::Colours::transparentBlack, &channelsPanel, false);
     tabs.addTab ("Outputs", juce::Colours::transparentBlack, &routingPanel, false);
+    tabs.addTab ("Recordings", juce::Colours::transparentBlack, &recordingsPanel, false);
+    engine.getProcessor().setRecorder (&recorder);
     addAndMakeVisible (tabs);
 
     pluginsButton.setTooltip ("Scan and manage installed AU / VST3 plugins");
     pluginsButton.onClick = [this] { catalog.showManagerWindow(); };
 
     engine.onPrepareProcessing = [this] (double sr, int bs) { rack.setProcessingSpec (sr, bs); };
-    rack.onChanged = [this] { channelsPanel.refresh(); };
+    rack.onChanged = [this] { channelsPanel.refresh(); recordingsPanel.refreshNames(); };
     channelsPanel.onEdited = [this]
     {
         routingPanel.setMap (engine.getRouting());
@@ -110,9 +112,21 @@ MainComponent::MainComponent()
     setSize (1280, 820);
 }
 
+RecordingsPanel::Host MainComponent::makeRecordingHost()
+{
+    RecordingsPanel::Host h;
+    h.isEngineRunning = [this] { return engine.getStatus().state == EngineState::Running; };
+    h.sampleRate = [this] { return engine.getStatus().actualSampleRate; };
+    h.numInputs = [this] { return engine.getStatus().numInputs; };
+    h.channelName = [this] (int ch) { return rack.getChannelName (ch); };
+    h.settingsChanged = [this] { saveSettings(); };
+    return h;
+}
+
 MainComponent::~MainComponent()
 {
     stopTimer();
+    recorder.stop();                // closes the WAV files cleanly
     saveSettings();                 // includes plugin states
     engine.onStateChanged = nullptr;
     engine.close();
@@ -162,6 +176,9 @@ void MainComponent::restoreSettings()
     else
         uiMessage = "Reopened saved device " + juce::String (c.startMuted ? "(outputs muted)." : "(outputs NOT muted).");
 
+    if (! settings->recording.isVoid())
+        recordingsPanel.setState (settings->recording);
+
     // Plugin chains (loaded one after another, asynchronously).
     if (! settings->channels.isVoid())
     {
@@ -186,6 +203,7 @@ void MainComponent::saveSettings()
     s.engine = status.config;
     s.routing = engine.getRouting();
     s.channels = rack.toVar();
+    s.recording = recordingsPanel.getState();
 
     if (auto r = settingsStore.save (s); r.failed())
         uiMessage = "Could not save settings: " + r.getErrorMessage();
@@ -343,6 +361,7 @@ void MainComponent::updateControls()
         outputMeters.setNumChannels (st.numOutputs);
         routingPanel.setChannelCounts (st.numInputs, st.numOutputs);
         channelsPanel.setChannelCounts (st.numInputs, st.numOutputs);
+        recordingsPanel.setNumChannels (st.numInputs);
     }
 
     const bool muted = engine.isOutputMuted();
@@ -405,6 +424,11 @@ void MainComponent::updateStatusText()
             s << "   chains skipped (block too large): " << (juce::int64) st.chainSkippedBlocks;
         s << "\n";
 
+        if (recorder.isRecording())
+            s << "RECORDING " << recorder.getNumTracks() << " tracks  " << juce::String (recorder.getRecordedSeconds(), 0) << " s"
+              << (recorder.getDroppedBlocks() > 0 ? "   DROPPED: " + juce::String ((juce::int64) recorder.getDroppedBlocks()) : juce::String())
+              << "\n";
+
         if (st.unauthorisedBlocks > 0)
             s << "Blocks silenced for a device the user did not choose: " << (juce::int64) st.unauthorisedBlocks << "\n";
     }
@@ -423,8 +447,8 @@ void MainComponent::paint (juce::Graphics& g)
     LiveRigLookAndFeel::drawBackground (g, getLocalBounds());
 
     // Glass panels behind the control rows (positions computed in resized()).
-    LiveRigLookAndFeel::drawGlassPanel (g, devicePanelArea.toFloat(), 16.0f);
-    LiveRigLookAndFeel::drawGlassPanel (g, statusPanelArea.toFloat(), 16.0f, LiveRigLookAndFeel::Palette::amber, 0.6f);
+    LiveRigLookAndFeel::drawPanel (g, devicePanelArea.toFloat(), 5.0f);
+    LiveRigLookAndFeel::drawPanel (g, statusPanelArea.toFloat(), 5.0f, LiveRigLookAndFeel::Palette::amber, 0.6f);
 
     for (auto* l : { &typeLabel, &inputLabel, &outputLabel, &rateLabel, &bufferLabel })
         LiveRigLookAndFeel::drawEngravedLabel (g, l->getText(), l->getBounds());

@@ -18,7 +18,9 @@ set(LIVERIG_ENGINE_SOURCES
     ${LIVERIG_SRC_DIR}/engine/AudioEngine.cpp
     ${LIVERIG_SRC_DIR}/session/SettingsStore.cpp
     ${LIVERIG_SRC_DIR}/plugins/ChannelFxRack.cpp
-    ${LIVERIG_SRC_DIR}/plugins/BuiltinPlugins.cpp)
+    ${LIVERIG_SRC_DIR}/plugins/BuiltinPlugins.cpp
+    ${LIVERIG_SRC_DIR}/recording/MultitrackRecorder.cpp
+    ${LIVERIG_SRC_DIR}/recording/TakeMixer.cpp)
 
 function(liverig_add_engine target)
     target_sources(${target} PRIVATE ${LIVERIG_ENGINE_SOURCES})
@@ -30,6 +32,7 @@ function(liverig_add_engine target)
             juce::juce_audio_basics
             juce::juce_audio_devices
             juce::juce_audio_processors_headless
+            juce::juce_audio_formats
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)

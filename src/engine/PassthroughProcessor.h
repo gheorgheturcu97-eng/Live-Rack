@@ -4,6 +4,7 @@
 #include "ChannelMap.h"
 #include "MeterBank.h"
 #include "RtExchange.h"
+#include "recording/MultitrackRecorder.h"
 
 #include <atomic>
 #include <vector>
@@ -39,6 +40,10 @@ public:
 
     /** Publishes new chains. Every plugin in them must already be prepared. */
     void setChains (const ChainSnapshot& chains);
+
+    /** Recorder fed from the audio thread (dry tap after input metering,
+        processed tap after the plugin chains). Set once, before audio runs. */
+    void setRecorder (MultitrackRecorder* r) noexcept { recorder.store (r); }
 
     /** Per-input-channel level applied after its plugin chain, before routing
         (i.e. its fader into every output / mix it feeds). Smoothed over one
@@ -99,6 +104,7 @@ private:
     RtExchange<ChainSnapshot> chainExchange;
     ChannelMap controlCopy;
 
+    std::atomic<MultitrackRecorder*> recorder { nullptr };
     std::array<std::atomic<bool>, kMaxChannels> channelBypass {};
     std::array<std::atomic<float>, kMaxChannels> channelGain;  // target, set by the control thread
     std::array<float, kMaxChannels> appliedGain;               // audio thread only

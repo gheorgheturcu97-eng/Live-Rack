@@ -85,7 +85,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         LiveRigLookAndFeel::drawBackground (g, getLocalBounds());
-        LiveRigLookAndFeel::drawGlassPanel (g, getLocalBounds().toFloat().reduced (8.0f), 14.0f);
+        LiveRigLookAndFeel::drawPanel (g, getLocalBounds().toFloat().reduced (8.0f), 5.0f);
 
         const int latency = owner.rack.getChainLatencySamples (channel);
         const double sr = owner.rack.getSampleRate();
@@ -422,7 +422,7 @@ void ChannelsPanel::closePluginWindow (PluginSlot& slot)
 //==============================================================================
 void ChannelsPanel::paint (juce::Graphics& g)
 {
-    LiveRigLookAndFeel::drawGlassPanel (g, getLocalBounds().toFloat().reduced (2.0f), 14.0f);
+    LiveRigLookAndFeel::drawPanel (g, getLocalBounds().toFloat().reduced (2.0f), 5.0f);
 
     auto header = getLocalBounds().reduced (12, 0).withTrimmedTop (8).withHeight (18);
     LiveRigLookAndFeel::drawEngravedLabel (g, "Ch", header.removeFromLeft (34), juce::Justification::centred);

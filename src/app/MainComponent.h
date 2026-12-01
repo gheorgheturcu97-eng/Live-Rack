@@ -3,6 +3,7 @@
 #include "ChannelsPanel.h"
 #include "MeterBankComponent.h"
 #include "PluginCatalog.h"
+#include "RecordingsPanel.h"
 #include "RoutingPanel.h"
 
 #include "engine/AudioEngine.h"
@@ -43,6 +44,7 @@ private:
 
     // Order matters: the engine must be destroyed before the device manager.
     juce::AudioDeviceManager deviceManager;
+    MultitrackRecorder recorder;   // declared before the engine: outlives the audio callback
     AudioEngine engine { deviceManager };
     SettingsStore settingsStore { SettingsStore::defaultLocation() };
     PluginCatalog catalog;
@@ -64,6 +66,8 @@ private:
     MeterBankComponent outputMeters { engine.getProcessor().getOutputMeters(), "OUTPUTS (to device, post-mute)" };
     RoutingPanel routingPanel;
     ChannelsPanel channelsPanel { engine, rack, catalog };
+    RecordingsPanel recordingsPanel { recorder, makeRecordingHost() };
+    RecordingsPanel::Host makeRecordingHost();
     juce::TabbedComponent tabs { juce::TabbedButtonBar::TabsAtTop };
     int autosaveCounter = 0;
 

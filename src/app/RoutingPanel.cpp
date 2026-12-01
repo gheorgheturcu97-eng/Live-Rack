@@ -129,7 +129,7 @@ void RoutingPanel::changed()
 
 void RoutingPanel::paint (juce::Graphics& g)
 {
-    LiveRigLookAndFeel::drawGlassPanel (g, getLocalBounds().toFloat().reduced (2.0f), 14.0f);
+    LiveRigLookAndFeel::drawPanel (g, getLocalBounds().toFloat().reduced (2.0f), 5.0f);
     LiveRigLookAndFeel::drawEngravedLabel (g, "Routing", { 14, 6, 90, 24 });
 }
 

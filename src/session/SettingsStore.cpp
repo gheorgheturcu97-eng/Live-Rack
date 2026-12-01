@@ -11,6 +11,8 @@ juce::String AppSettings::toJson() const
     root->setProperty ("routing", routing.toVar());
     if (! channels.isVoid())
         root->setProperty ("channels", channels);
+    if (! recording.isVoid())
+        root->setProperty ("recording", recording);
     return juce::JSON::toString (juce::var (root));
 }
 
@@ -48,6 +50,7 @@ std::optional<AppSettings> AppSettings::fromJson (const juce::String& json, juce
     s.engine = *engine;
     s.routing = *routing;
     s.channels = root.getProperty ("channels", juce::var());
+    s.recording = root.getProperty ("recording", juce::var());
     return s;
 }
 

@@ -48,9 +48,9 @@ void MeterBankComponent::paint (juce::Graphics& g)
 {
     using P = LiveRigLookAndFeel::Palette;
 
-    LiveRigLookAndFeel::drawGlassPanel (g, getLocalBounds().toFloat().reduced (2.0f), 14.0f);
+    LiveRigLookAndFeel::drawPanel (g, getLocalBounds().toFloat().reduced (2.0f), 5.0f);
     LiveRigLookAndFeel::drawEngravedLabel (g, title + (numChannels == 0 ? "   no device" : "   " + juce::String (numChannels) + " ch  -60 / 0 dBFS"),
-                                           getLocalBounds().removeFromTop (kTitleHeight + 4).reduced (14, 0).withTrimmedTop (4));
+                                           getLocalBounds().removeFromTop (kTitleHeight + 4).reduced (20, 0).withTrimmedTop (4));
 
     for (int ch = 0; ch < numChannels; ++ch)
     {
@@ -70,7 +70,7 @@ void MeterBankComponent::paint (juce::Graphics& g)
         g.fillRoundedRectangle (jewel, 2.0f);
 
         // Glass tube
-        const float radius = juce::jmin (4.0f, tube.getWidth() * 0.3f);
+        const float radius = 1.5f;
         g.setColour (juce::Colours::black.withAlpha (0.45f));
         g.fillRoundedRectangle (tube, radius);
 
@@ -103,12 +103,11 @@ void MeterBankComponent::paint (juce::Graphics& g)
             g.fillRect (inner.getX(), y - 1.0f, inner.getWidth(), 1.5f);
         }
 
-        // Glass highlight on the tube's left edge
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.22f), tube.getX(), tube.getY(),
-                                                 juce::Colours::white.withAlpha (0.0f), tube.getCentreX(), tube.getY(), false));
-        g.fillRoundedRectangle (tube.withWidth (tube.getWidth() * 0.5f), radius);
-        g.setColour (juce::Colours::white.withAlpha (0.14f));
-        g.drawRoundedRectangle (tube, radius, 0.8f);
+        // Recessed LED window: dark top edge, faint light bottom edge
+        g.setColour (juce::Colours::black.withAlpha (0.7f));
+        g.drawHorizontalLine ((int) tube.getY(), tube.getX(), tube.getRight());
+        g.setColour (juce::Colours::white.withAlpha (0.08f));
+        g.drawHorizontalLine ((int) tube.getBottom() - 1, tube.getX(), tube.getRight());
 
         g.setColour (P::creamDim);
         g.setFont (juce::FontOptions (10.0f));

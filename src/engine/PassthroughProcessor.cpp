@@ -135,6 +135,10 @@ void PassthroughProcessor::process (const float* const* inputs, int numInputs,
     for (int i = 0; i < numInputs; ++i)
         inputMeters.capture (i, inputs[i], numSamples);
 
+    auto* rec = recorder.load (std::memory_order_relaxed);
+    if (rec != nullptr)
+        rec->capture (MultitrackRecorder::Tap::dry, inputs, numInputs, numSamples);
+
     // 2. Per-channel sources: dry input, or the result of the channel's chain.
     std::array<const float*, kMaxChannels> src {};
     bool needAliasCopy = numInputs > 0 && buffersAlias (inputs, numInputs, outputs, numOutputs);
@@ -183,6 +187,9 @@ void PassthroughProcessor::process (const float* const* inputs, int numInputs,
 
     if (skippedChain)
         chainSkippedBlocks.fetch_add (1, std::memory_order_relaxed);
+
+    if (rec != nullptr)
+        rec->capture (MultitrackRecorder::Tap::processed, src.data(), numInputs, numSamples);
 
     // 3. Channel levels for this block (ramped from the previous value if changed).
     std::array<float, kMaxChannels> gainStart {}, gainEnd {};

@@ -13,6 +13,15 @@ Implemented:
 - App: Channels tab, chain editor window, plugin editor windows (generic editor fallback), plugin manager with explicit Scan buttons and dead-man's-pedal blacklist, autosave.
 - Tests: 15 new test groups with in-memory test plugins (see TESTING.md).
 
+Multitrack recording (2026-12-01): `src/recording/MultitrackRecorder` — one mono 24-bit WAV per
+armed channel, dry or after-plugins tap, written by a background thread through lock-free FIFOs
+(ThreadedWriter); a slow disk drops + counts blocks, never stalls audio. Takes in
+~/Music/LiveRig Recordings/<date time>/ with take.json. RECORDINGS tab: REC/STOP, arm channels,
+takes list. Take mixer window: waveforms, fader/pan/mute/solo per track, playback on a separate
+monitoring device (Allen & Heath devices excluded, never touches the live engine), Export mix
+(stereo 24-bit WAV), fader settings saved in take.json. UI restyled to vintage hardware (no glass).
+Not yet: punch-in, markers, recording levels in the tab, playback while recording the same take.
+
 Mix buses + channel levels (2026-12-01): routing is now output <- SUM of inputs (64-bit source
 mask per output). "Send to" adds a channel to an output's mix, so e.g. all vocals -> Out 31 and
 all instruments -> Out 32 are summed in LiveRig. Per-channel Level (-60..+12 dB, off) applied after

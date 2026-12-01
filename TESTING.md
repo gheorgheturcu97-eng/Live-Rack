@@ -65,6 +65,17 @@ unchanged, transparent when not triggered; gate open above threshold, −Range b
 after an impulse; state round trip; full 5-effect chain in the rack: 0 heap operations over 200 blocks.
 UI path checked under Xvfb: LiveRig menu lists the 5 effects, adding works, parameter window opens.
 
+### Recording tests (`tests/RecordingTests.cpp`)
+
+1 s of 4-channel audio through the processor on a separate thread with 2 channels armed:
+0 heap ops on the audio thread, WAV per channel (mono, 24-bit, exact length), samples identical
+within 24-bit precision, take.json correct; processed vs dry tap; refuses without armed channels /
+sample rate / when already recording; full FIFO drops and counts instead of blocking; 25
+start/stop cycles while another thread captures continuously (no crash, 25 takes); pan law,
+fader, mute/solo, mix settings JSON; export mix renders the expected stereo values.
+UI checked under Xvfb: Recordings tab, take list, mixer window with waveforms, Export mix
+produced a stereo 24-bit WAV. **Not tested on the Mac / with the QU-32 yet.**
+
 ### Integration tests (`tests/EngineIntegrationTests.cpp`)
 
 These use the real `juce::AudioDeviceManager` and `AudioEngine` with a
@@ -101,6 +112,7 @@ had no inputs. That was fixed.)
 | `ctest` Release | 3/3 passed |
 | Full suite, Release | 508 assertions passed, 0 failed, 48 test groups (Phase 1) |
 | Full suite after Windows + plugin work | **585 assertions passed, 0 failed, 65 test groups**, 5 consecutive runs |
+| After recording + vintage UI | **719 assertions passed, 0 failed, 82 test groups** |
 | After built-in effects | **634 assertions passed, 0 failed, 73 test groups** |
 | **Windows x64, MSVC, GitHub Actions** | configure + build + ctest **passed** (run on commit c5e8309; packaging step then fixed) |
 | Integration repeated 20× (Release) | 20/20 passed |

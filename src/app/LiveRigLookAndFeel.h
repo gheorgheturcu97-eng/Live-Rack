@@ -5,20 +5,24 @@
 namespace liverig
 {
 
-/** Visual style: "glass + vintage".
-    - Glass: translucent rounded panels with a specular top highlight and a soft
-      edge, in the spirit of Apple's Liquid Glass. JUCE has no real backdrop blur,
-      so the frosting is simulated with layered gradients.
-    - Vintage: warm walnut/charcoal background, brass and cream accents, amber
-      display text, warm LED colours on the meters.
+/** Visual style: vintage studio hardware.
+    - Dark brushed-metal faceplates with bevelled edges and corner screws,
+      walnut end-cheeks on the main window.
+    - Rectangular push buttons with relief; lit (backlit) colour when active.
+    - Engraved brass captions, cream text, amber display, warm LED meters.
+    - Faders with a metal cap in a recessed slot; black knobs with a cream pointer.
     Purely cosmetic: no effect on audio processing. */
 class LiveRigLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
     struct Palette
     {
-        static inline const juce::Colour bgTop       { 0xff241e18 };
-        static inline const juce::Colour bgBottom    { 0xff0d0b09 };
+        static inline const juce::Colour bgTop       { 0xff2a2622 };
+        static inline const juce::Colour bgBottom    { 0xff15120f };
+        static inline const juce::Colour plate       { 0xff2e2a26 };
+        static inline const juce::Colour plateDark   { 0xff1c1916 };
+        static inline const juce::Colour walnut      { 0xff4a2c17 };
+        static inline const juce::Colour walnutDark  { 0xff2a170b };
         static inline const juce::Colour cream       { 0xffefe4cc };
         static inline const juce::Colour creamDim    { 0xffb8ab90 };
         static inline const juce::Colour brass       { 0xffd4ad6a };
@@ -27,20 +31,22 @@ public:
         static inline const juce::Colour ledGreen    { 0xff9ad46a };
         static inline const juce::Colour ledAmber    { 0xfff2b544 };
         static inline const juce::Colour ledRed      { 0xffff5536 };
-        static inline const juce::Colour dangerRed   { 0xffc0382a };
+        static inline const juce::Colour dangerRed   { 0xffb3332a };
         static inline const juce::Colour safeGreen   { 0xff3f8f4e };
     };
 
     LiveRigLookAndFeel();
 
-    /** Frosted-glass panel: translucent body, specular top highlight, fine rim. */
-    static void drawGlassPanel (juce::Graphics&, juce::Rectangle<float> area, float cornerRadius = 14.0f,
-                                juce::Colour tint = juce::Colours::white, float strength = 1.0f);
+    /** Brushed-metal faceplate with bevel and corner screws. `tint` lightly
+        colours the plate (e.g. amber for the status display bay). */
+    static void drawPanel (juce::Graphics&, juce::Rectangle<float> area, float cornerRadius = 4.0f,
+                           juce::Colour tint = juce::Colours::transparentBlack, float strength = 1.0f);
 
-    /** Small engraved caption in the vintage style (small caps, letter-spaced). */
+    /** Small engraved caption (small caps, letter-spaced, brass). */
     static void drawEngravedLabel (juce::Graphics&, const juce::String& text, juce::Rectangle<int> area,
                                    juce::Justification just = juce::Justification::centredLeft);
 
+    /** Window background: dark grained metal with walnut end-cheeks. */
     static void drawBackground (juce::Graphics&, juce::Rectangle<int> area);
 
     // LookAndFeel overrides
@@ -57,6 +63,11 @@ public:
     void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
 
     void drawPopupMenuBackground (juce::Graphics&, int width, int height) override;
+
+    void drawLinearSlider (juce::Graphics&, int x, int y, int width, int height, float sliderPos, float minSliderPos,
+                           float maxSliderPos, juce::Slider::SliderStyle, juce::Slider&) override;
+    void drawRotarySlider (juce::Graphics&, int x, int y, int width, int height, float sliderPosProportional,
+                           float rotaryStartAngle, float rotaryEndAngle, juce::Slider&) override;
 
     void drawScrollbar (juce::Graphics&, juce::ScrollBar&, int x, int y, int width, int height,
                         bool isScrollbarVertical, int thumbStartPosition, int thumbSize,
