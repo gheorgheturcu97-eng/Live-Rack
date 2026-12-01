@@ -48,6 +48,13 @@ function(liverig_add_engine target)
         $<$<PLATFORM_ID:Windows>:JUCE_WASAPI=1>
         $<$<PLATFORM_ID:Windows>:JUCE_DIRECTSOUND=0>)
 
+    if(APPLE)
+        # Hosting Audio Units needs these frameworks (AUGenericView lives in
+        # CoreAudioKit). JUCE links them only for targets declared with
+        # PLUGINHOST_AU, so link them explicitly for every LiveRig target.
+        target_link_libraries(${target} PRIVATE "-framework AudioUnit" "-framework CoreAudioKit")
+    endif()
+
     if(MSVC)
         # Static C/C++ runtime: LiveRig.exe runs without installing the
         # Visual C++ Redistributable. (MinGW is not supported by JUCE.)
