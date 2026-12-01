@@ -11,8 +11,9 @@
 namespace liverig
 {
 
-/** Output -> input routing table. Each output channel takes its signal from at
-    most one input channel, or is silent (kUnmapped).
+/** Output <- inputs routing table. Each output carries the SUM of the input
+    channels routed to it (a mix bus), or is silent. Most outputs have one
+    source; several sources make a submix (e.g. all vocals on one return).
 
     Indices are 0-based everywhere in code and in JSON. The UI shows 1-based
     numbers. Plain value type: copied into an immutable snapshot for the audio
@@ -36,12 +37,20 @@ public:
         returns 17-32, i.e. mixer channels 17-32 (sourced from USB). */
     static ChannelMap splitInputsToOutputs (int firstInput, int firstOutput, int count) noexcept;
 
-    /** Returns false (and changes nothing) if either index is out of range.
-        Pass kUnmapped as input to silence an output. */
+    /** Makes inputChannel the ONLY source of outputChannel (kUnmapped = silence
+        the output). Returns false (and changes nothing) if out of range. */
     bool setSource (int outputChannel, int inputChannel) noexcept;
 
-    /** kUnmapped if unrouted or out of range. */
+    /** Adds / removes one input to / from an output's mix. */
+    bool addSource (int outputChannel, int inputChannel) noexcept;
+    bool removeSource (int outputChannel, int inputChannel) noexcept;
+
+    /** Lowest-numbered source of the output; kUnmapped if none / out of range. */
     int getSource (int outputChannel) const noexcept;
+
+    /** Bit i set = input i feeds this output. */
+    std::uint64_t getSourceMask (int outputChannel) const noexcept;
+    int getNumSources (int outputChannel) const noexcept;
 
     void clear() noexcept;
 
@@ -49,8 +58,9 @@ public:
     int getFirstOutputFor (int inputChannel) const noexcept;
 
     /** Input-centric edit ("send this channel to output N"): removes every
-        route from inputChannel, then routes it to outputChannel (kUnmapped =
-        send nowhere). Any input previously feeding outputChannel loses it.
+        route from inputChannel, then ADDS it to outputChannel's mix
+        (kUnmapped = send nowhere). Other inputs already feeding that output
+        keep feeding it, so several channels sent to one output are summed.
         Returns false (map unchanged) if an index is out of range. */
     bool sendInputTo (int inputChannel, int outputChannel) noexcept;
 
@@ -64,11 +74,12 @@ public:
     juce::var toVar() const;
     static std::optional<ChannelMap> fromVar (const juce::var& v, juce::String& error);
 
-    bool operator== (const ChannelMap& other) const noexcept { return sources == other.sources; }
+    bool operator== (const ChannelMap& other) const noexcept { return masks == other.masks; }
     bool operator!= (const ChannelMap& other) const noexcept { return ! (*this == other); }
 
 private:
-    std::array<std::int16_t, kMaxChannels> sources;
+    static_assert (kMaxChannels <= 64, "source masks are 64-bit");
+    std::array<std::uint64_t, kMaxChannels> masks {};
 };
 
 } // namespace liverig

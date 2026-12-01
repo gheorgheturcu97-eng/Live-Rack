@@ -2,6 +2,8 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <bit>
+
 namespace liverig
 {
 
@@ -9,7 +11,20 @@ PassthroughProcessor::PassthroughProcessor()
     : routing (std::make_unique<ChannelMap>()),
       chainExchange (std::make_unique<ChainSnapshot>())
 {
+    for (auto& g : channelGain) g.store (1.0f);
+    appliedGain.fill (1.0f);
     prepare (kDefaultMaxBlockSize);
+}
+
+void PassthroughProcessor::setChannelGain (int channel, float linearGain) noexcept
+{
+    if (channel >= 0 && channel < kMaxChannels)
+        channelGain[(size_t) channel].store (juce::jlimit (0.0f, 8.0f, linearGain));
+}
+
+float PassthroughProcessor::getChannelGain (int channel) const noexcept
+{
+    return (channel >= 0 && channel < kMaxChannels) ? channelGain[(size_t) channel].load() : 0.0f;
 }
 
 void PassthroughProcessor::prepare (int maxBlockSize)
@@ -169,8 +184,17 @@ void PassthroughProcessor::process (const float* const* inputs, int numInputs,
     if (skippedChain)
         chainSkippedBlocks.fetch_add (1, std::memory_order_relaxed);
 
-    // 3. Routing + mute. Every output is written.
+    // 3. Channel levels for this block (ramped from the previous value if changed).
+    std::array<float, kMaxChannels> gainStart {}, gainEnd {};
+    for (int i = 0; i < numInputs; ++i)
+    {
+        gainStart[(size_t) i] = appliedGain[(size_t) i];
+        gainEnd[(size_t) i] = channelGain[(size_t) i].load (std::memory_order_relaxed);
+    }
+
+    // 4. Routing / mixing + mute. Each output = sum of its sources. Every output is written.
     const bool isMuted = muted.load (std::memory_order_relaxed);
+    const std::uint64_t validInputs = numInputs >= 64 ? ~std::uint64_t (0) : ((std::uint64_t (1) << numInputs) - 1);
 
     for (int o = 0; o < numOutputs; ++o)
     {
@@ -178,16 +202,38 @@ void PassthroughProcessor::process (const float* const* inputs, int numInputs,
         if (out == nullptr)
             continue;
 
-        const int in = map.getSource (o);
+        juce::FloatVectorOperations::clear (out, numSamples);
 
-        if (! isMuted && in != ChannelMap::kUnmapped && in < numInputs && src[(size_t) in] != nullptr)
-            juce::FloatVectorOperations::copy (out, src[(size_t) in], numSamples);
-        else
-            juce::FloatVectorOperations::clear (out, numSamples);
+        if (! isMuted)
+        {
+            auto mask = map.getSourceMask (o) & validInputs;
+            while (mask != 0)
+            {
+                const int in = std::countr_zero (mask);
+                mask &= mask - 1;
+                const float* s = src[(size_t) in];
+                if (s == nullptr) continue;
 
-        // 4. Output metering (post-mute: what is actually sent to the device).
+                const float g0 = gainStart[(size_t) in], g1 = gainEnd[(size_t) in];
+                if (g0 == g1)
+                {
+                    juce::FloatVectorOperations::addWithMultiply (out, s, g1, numSamples);
+                }
+                else
+                {
+                    const float step = (g1 - g0) / (float) numSamples;
+                    for (int n = 0; n < numSamples; ++n)
+                        out[n] += s[n] * (g0 + step * (float) (n + 1));
+                }
+            }
+        }
+
+        // 5. Output metering (post-mute: what is actually sent to the device).
         outputMeters.capture (o, out, numSamples);
     }
+
+    for (int i = 0; i < numInputs; ++i)
+        appliedGain[(size_t) i] = gainEnd[(size_t) i];
 }
 
 } // namespace liverig

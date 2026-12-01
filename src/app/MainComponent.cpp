@@ -470,7 +470,7 @@ void MainComponent::resized()
     area.removeFromTop (12);
 
     // Right: routing. Left: status + meters.
-    tabs.setBounds (area.removeFromRight (480));
+    tabs.setBounds (area.removeFromRight (560));
     area.removeFromRight (12);
 
     statusPanelArea = area.removeFromTop (136);

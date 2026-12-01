@@ -86,9 +86,23 @@ void RoutingPanel::rebuildRows()
             row->source.addItem ("In " + juce::String (in + 1), in + 2);
 
         const int src = map.getSource (out);
-        const bool valid = src != ChannelMap::kUnmapped && src < numInputs;
-        if (src != ChannelMap::kUnmapped && ! valid)
+        const int count = map.getNumSources (out);
+        const bool valid = count == 1 && src < numInputs;
+
+        if (count > 1)
+        {
+            juce::StringArray ins;
+            for (int in = 0; in < kMaxChannels; ++in)
+                if ((map.getSourceMask (out) >> in) & 1u)
+                    ins.add (juce::String (in + 1));
+            row->source.setTextWhenNothingSelected ("Mix: In " + ins.joinIntoString ("+"));
+            row->source.setTooltip ("This output sums several channels. Choosing one input here replaces the mix.");
+        }
+        else if (src != ChannelMap::kUnmapped && ! valid)
+        {
             row->source.setTextWhenNothingSelected ("In " + juce::String (src + 1) + " (not on device)");
+        }
+
         row->source.setSelectedId (valid ? src + 2 : (src == ChannelMap::kUnmapped ? kSilentId : 0),
                                    juce::dontSendNotification);
         row->source.setEnabled (! locked);

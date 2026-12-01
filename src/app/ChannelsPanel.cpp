@@ -15,6 +15,7 @@ struct ChannelsPanel::Row
     juce::Label number;
     juce::TextEditor name;
     juce::TextButton fx, bypass { "BYP" };
+    juce::Slider level { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     juce::ComboBox sendTo;
 };
 
@@ -271,7 +272,23 @@ void ChannelsPanel::rebuildRows()
             if (onEdited) onEdited();
         };
 
-        row->sendTo.setTooltip ("Device output this channel is sent to");
+        row->level.setRange (-60.0, 12.0, 0.5);
+        row->level.setSkewFactorFromMidPoint (-12.0);
+        row->level.setDoubleClickReturnValue (true, 0.0);
+        row->level.setTextValueSuffix (" dB");
+        row->level.setPopupDisplayEnabled (true, true, this);
+        row->level.setColour (juce::Slider::trackColourId, P::brass.withAlpha (0.7f));
+        row->level.setColour (juce::Slider::thumbColourId, P::cream);
+        row->level.setTooltip ("Channel level into its output / mix (double-click = 0 dB). Far left = off.");
+        row->level.onValueChange = [this, ch, sl = &row->level]
+        {
+            const float db = (float) sl->getValue();
+            rack.setChannelGainDb (ch, db <= -60.0f ? -100.0f : db);
+        };
+        row->level.onDragEnd = [this] { if (onEdited) onEdited(); };
+
+        row->sendTo.setTooltip ("Device output this channel is sent to. Several channels sent to the same "
+                                "output are mixed together (e.g. all vocals -> Out 31).");
         row->sendTo.onChange = [this, ch, combo = &row->sendTo]
         {
             const int id = combo->getSelectedId();
@@ -282,7 +299,7 @@ void ChannelsPanel::rebuildRows()
             if (onEdited) onEdited();
         };
 
-        for (auto* comp : std::initializer_list<juce::Component*> { &row->number, &row->name, &row->fx, &row->bypass, &row->sendTo })
+        for (auto* comp : std::initializer_list<juce::Component*> { &row->number, &row->name, &row->level, &row->fx, &row->bypass, &row->sendTo })
             rowHolder.addAndMakeVisible (comp);
     }
 
@@ -317,12 +334,22 @@ void ChannelsPanel::refresh()
         for (int o = 0; o < numOutputs; ++o)
             row->sendTo.addItem ("Out " + juce::String (o + 1) + (o == ch ? "  (same no. - loop risk on QU-32)" : ""), o + 2);
 
+        if (! row->level.isMouseButtonDown())
+        {
+            const float db = rack.getChannelGainDb (ch);
+            row->level.setValue (db <= -100.0f ? -60.0 : (double) db, juce::dontSendNotification);
+        }
+
         const int dest = map.getFirstOutputFor (ch);
+        if (dest != ChannelMap::kUnmapped && map.getNumSources (dest) > 1)
+            row->sendTo.setTooltip ("Out " + juce::String (dest + 1) + " is a mix of "
+                                    + juce::String (map.getNumSources (dest)) + " channels");
         row->sendTo.setSelectedId (dest == ChannelMap::kUnmapped ? kNoneId : dest + 2, juce::dontSendNotification);
         row->sendTo.setColour (juce::ComboBox::textColourId, dest == ch ? P::ledRed : P::cream);
 
         row->fx.setEnabled (true);           // opening the chain is always allowed
         row->sendTo.setEnabled (! locked);
+        row->level.setEnabled (true); // levels stay adjustable (also in a future LIVE MODE)
         row->name.setReadOnly (locked);
     }
 
@@ -400,7 +427,8 @@ void ChannelsPanel::paint (juce::Graphics& g)
     auto header = getLocalBounds().reduced (12, 0).withTrimmedTop (8).withHeight (18);
     LiveRigLookAndFeel::drawEngravedLabel (g, "Ch", header.removeFromLeft (34), juce::Justification::centred);
     header.removeFromLeft (4);
-    LiveRigLookAndFeel::drawEngravedLabel (g, "Name", header.removeFromLeft (header.getWidth() - 56 - 50 - 150 - 12));
+    LiveRigLookAndFeel::drawEngravedLabel (g, "Name", header.removeFromLeft (header.getWidth() - 96 - 56 - 50 - 150 - 18));
+    LiveRigLookAndFeel::drawEngravedLabel (g, "Level", header.removeFromLeft (96), juce::Justification::centred);
     LiveRigLookAndFeel::drawEngravedLabel (g, "Fx", header.removeFromLeft (56), juce::Justification::centred);
     LiveRigLookAndFeel::drawEngravedLabel (g, "Byp", header.removeFromLeft (50), juce::Justification::centred);
     LiveRigLookAndFeel::drawEngravedLabel (g, "Send to", header.withTrimmedLeft (8));
@@ -423,6 +451,8 @@ void ChannelsPanel::resized()
         r.removeFromRight (6);
         row->bypass.setBounds (r.removeFromRight (48).reduced (2, 0));
         row->fx.setBounds (r.removeFromRight (56).reduced (2, 0));
+        r.removeFromRight (6);
+        row->level.setBounds (r.removeFromRight (96));
         r.removeFromRight (6);
         row->name.setBounds (r);
     }

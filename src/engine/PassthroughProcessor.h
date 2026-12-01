@@ -40,6 +40,12 @@ public:
     /** Publishes new chains. Every plugin in them must already be prepared. */
     void setChains (const ChainSnapshot& chains);
 
+    /** Per-input-channel level applied after its plugin chain, before routing
+        (i.e. its fader into every output / mix it feeds). Smoothed over one
+        block on change, so moving it doesn't click. 1.0 = unity. */
+    void setChannelGain (int channel, float linearGain) noexcept;
+    float getChannelGain (int channel) const noexcept;
+
     /** Live per-channel processing bypass (dry signal passes). */
     void setChannelBypassed (int channel, bool shouldBypass) noexcept;
     bool isChannelBypassed (int channel) const noexcept;
@@ -94,6 +100,8 @@ private:
     ChannelMap controlCopy;
 
     std::array<std::atomic<bool>, kMaxChannels> channelBypass {};
+    std::array<std::atomic<float>, kMaxChannels> channelGain;  // target, set by the control thread
+    std::array<float, kMaxChannels> appliedGain;               // audio thread only
 
     MeterBank inputMeters, outputMeters;
     std::atomic<bool> muted { true };

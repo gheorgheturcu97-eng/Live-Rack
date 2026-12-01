@@ -185,6 +185,20 @@ bool ChannelFxRack::isChannelBypassed (int channel) const
     return validChannel (channel) && bypassed[(size_t) channel];
 }
 
+void ChannelFxRack::setChannelGainDb (int channel, float gainDb)
+{
+    if (! validChannel (channel)) return;
+    gainDb = juce::jlimit (-100.0f, 12.0f, gainDb);
+    gainsDb[(size_t) channel] = gainDb;
+    processor.setChannelGain (channel, gainDb <= -100.0f ? 0.0f : juce::Decibels::decibelsToGain (gainDb));
+    changed();
+}
+
+float ChannelFxRack::getChannelGainDb (int channel) const
+{
+    return validChannel (channel) ? gainsDb[(size_t) channel] : 0.0f;
+}
+
 void ChannelFxRack::setChannelName (int channel, const juce::String& name)
 {
     if (! validChannel (channel)) return;
@@ -247,7 +261,7 @@ juce::var ChannelFxRack::toVar() const
     for (int ch = 0; ch < kMaxChannels; ++ch)
     {
         const auto& chain = chains[(size_t) ch];
-        if (chain.empty() && names[(size_t) ch].isEmpty() && ! bypassed[(size_t) ch])
+        if (chain.empty() && names[(size_t) ch].isEmpty() && ! bypassed[(size_t) ch] && gainsDb[(size_t) ch] == 0.0f)
             continue;
 
         juce::Array<juce::var> plugins;
@@ -272,6 +286,7 @@ juce::var ChannelFxRack::toVar() const
         c->setProperty ("channel", ch);
         c->setProperty ("name", names[(size_t) ch]);
         c->setProperty ("bypassed", bypassed[(size_t) ch]);
+        c->setProperty ("gainDb", gainsDb[(size_t) ch]);
         c->setProperty ("plugins", plugins);
         channelsArray.add (juce::var (c));
     }
@@ -289,6 +304,8 @@ void ChannelFxRack::restoreFromVar (const juce::var& data, std::function<void (j
         names[(size_t) ch].clear();
         bypassed[(size_t) ch] = false;
         processor.setChannelBypassed (ch, false);
+        gainsDb[(size_t) ch] = 0.0f;
+        processor.setChannelGain (ch, 1.0f);
     }
 
     auto job = std::make_shared<RestoreJob>();
@@ -308,6 +325,9 @@ void ChannelFxRack::restoreFromVar (const juce::var& data, std::function<void (j
             names[(size_t) ch] = c.getProperty ("name", "").toString();
             bypassed[(size_t) ch] = (bool) c.getProperty ("bypassed", false);
             processor.setChannelBypassed (ch, bypassed[(size_t) ch]);
+            gainsDb[(size_t) ch] = juce::jlimit (-100.0f, 12.0f, (float) c.getProperty ("gainDb", 0.0f));
+            processor.setChannelGain (ch, gainsDb[(size_t) ch] <= -100.0f ? 0.0f
+                                                                           : juce::Decibels::decibelsToGain (gainsDb[(size_t) ch]));
 
             if (const auto* plugins = c.getProperty ("plugins", juce::var()).getArray())
             {

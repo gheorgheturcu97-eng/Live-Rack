@@ -1,23 +1,21 @@
 #include "ChannelMap.h"
 
+#include <bit>
+
 namespace liverig
 {
 
 static bool inRange (int index) noexcept { return index >= 0 && index < kMaxChannels; }
+static std::uint64_t bit (int index) noexcept { return std::uint64_t (1) << (unsigned) index; }
 
-ChannelMap::ChannelMap() noexcept
-{
-    sources.fill (static_cast<std::int16_t> (kUnmapped));
-}
+ChannelMap::ChannelMap() noexcept = default;
 
 ChannelMap ChannelMap::identity (int numChannels) noexcept
 {
     ChannelMap m;
     numChannels = juce::jlimit (0, kMaxChannels, numChannels);
-
     for (int i = 0; i < numChannels; ++i)
-        m.sources[(size_t) i] = static_cast<std::int16_t> (i);
-
+        m.masks[(size_t) i] = bit (i);
     return m;
 }
 
@@ -32,33 +30,55 @@ ChannelMap ChannelMap::splitInputsToOutputs (int firstInput, int firstOutput, in
 
 bool ChannelMap::setSource (int outputChannel, int inputChannel) noexcept
 {
-    if (! inRange (outputChannel))
-        return false;
+    if (! inRange (outputChannel)) return false;
+    if (inputChannel != kUnmapped && ! inRange (inputChannel)) return false;
 
-    if (inputChannel != kUnmapped && ! inRange (inputChannel))
-        return false;
+    masks[(size_t) outputChannel] = inputChannel == kUnmapped ? 0 : bit (inputChannel);
+    return true;
+}
 
-    sources[(size_t) outputChannel] = static_cast<std::int16_t> (inputChannel);
+bool ChannelMap::addSource (int outputChannel, int inputChannel) noexcept
+{
+    if (! inRange (outputChannel) || ! inRange (inputChannel)) return false;
+    masks[(size_t) outputChannel] |= bit (inputChannel);
+    return true;
+}
+
+bool ChannelMap::removeSource (int outputChannel, int inputChannel) noexcept
+{
+    if (! inRange (outputChannel) || ! inRange (inputChannel)) return false;
+    masks[(size_t) outputChannel] &= ~bit (inputChannel);
     return true;
 }
 
 int ChannelMap::getSource (int outputChannel) const noexcept
 {
-    return inRange (outputChannel) ? sources[(size_t) outputChannel] : kUnmapped;
+    if (! inRange (outputChannel)) return kUnmapped;
+    const auto m = masks[(size_t) outputChannel];
+    return m == 0 ? kUnmapped : std::countr_zero (m);
+}
+
+std::uint64_t ChannelMap::getSourceMask (int outputChannel) const noexcept
+{
+    return inRange (outputChannel) ? masks[(size_t) outputChannel] : 0;
+}
+
+int ChannelMap::getNumSources (int outputChannel) const noexcept
+{
+    return std::popcount (getSourceMask (outputChannel));
 }
 
 void ChannelMap::clear() noexcept
 {
-    sources.fill (static_cast<std::int16_t> (kUnmapped));
+    masks.fill (0);
 }
 
 int ChannelMap::getFirstOutputFor (int inputChannel) const noexcept
 {
-    if (! inRange (inputChannel))
-        return kUnmapped;
+    if (! inRange (inputChannel)) return kUnmapped;
 
     for (int out = 0; out < kMaxChannels; ++out)
-        if (sources[(size_t) out] == inputChannel)
+        if ((masks[(size_t) out] & bit (inputChannel)) != 0)
             return out;
 
     return kUnmapped;
@@ -69,12 +89,11 @@ bool ChannelMap::sendInputTo (int inputChannel, int outputChannel) noexcept
     if (! inRange (inputChannel) || (outputChannel != kUnmapped && ! inRange (outputChannel)))
         return false;
 
-    for (auto& s : sources)
-        if (s == inputChannel)
-            s = static_cast<std::int16_t> (kUnmapped);
+    for (auto& m : masks)
+        m &= ~bit (inputChannel);
 
     if (outputChannel != kUnmapped)
-        sources[(size_t) outputChannel] = static_cast<std::int16_t> (inputChannel);
+        masks[(size_t) outputChannel] |= bit (inputChannel);
 
     return true;
 }
@@ -82,9 +101,8 @@ bool ChannelMap::sendInputTo (int inputChannel, int outputChannel) noexcept
 int ChannelMap::getNumRoutedOutputs() const noexcept
 {
     int n = 0;
-    for (auto s : sources)
-        if (s != kUnmapped)
-            ++n;
+    for (auto m : masks)
+        if (m != 0) ++n;
     return n;
 }
 
@@ -94,17 +112,21 @@ juce::StringArray ChannelMap::validateAgainst (int numDeviceInputs, int numDevic
 
     for (int out = 0; out < kMaxChannels; ++out)
     {
-        const int in = sources[(size_t) out];
-        if (in == kUnmapped)
-            continue;
+        auto m = masks[(size_t) out];
+        if (m == 0) continue;
 
         if (out >= numDeviceOutputs)
             problems.add ("Output " + juce::String (out + 1) + " is routed but the device has only "
                           + juce::String (numDeviceOutputs) + " outputs");
 
-        if (in >= numDeviceInputs)
-            problems.add ("Output " + juce::String (out + 1) + " takes input " + juce::String (in + 1)
-                          + " but the device has only " + juce::String (numDeviceInputs) + " inputs");
+        while (m != 0)
+        {
+            const int in = std::countr_zero (m);
+            m &= m - 1;
+            if (in >= numDeviceInputs)
+                problems.add ("Output " + juce::String (out + 1) + " takes input " + juce::String (in + 1)
+                              + " but the device has only " + juce::String (numDeviceInputs) + " inputs");
+        }
     }
 
     return problems;
@@ -116,14 +138,16 @@ juce::var ChannelMap::toVar() const
 
     for (int out = 0; out < kMaxChannels; ++out)
     {
-        const int in = sources[(size_t) out];
-        if (in == kUnmapped)
-            continue;
-
-        auto* r = new juce::DynamicObject();
-        r->setProperty ("output", out);
-        r->setProperty ("input", in);
-        routes.add (juce::var (r));
+        auto m = masks[(size_t) out];
+        while (m != 0)
+        {
+            const int in = std::countr_zero (m);
+            m &= m - 1;
+            auto* r = new juce::DynamicObject();
+            r->setProperty ("output", out);
+            r->setProperty ("input", in);
+            routes.add (juce::var (r));
+        }
     }
 
     auto* obj = new juce::DynamicObject();
@@ -152,7 +176,7 @@ std::optional<ChannelMap> ChannelMap::fromVar (const juce::var& v, juce::String&
         const int out = (int) r["output"];
         const int in  = (int) r["input"];
 
-        if (! m.setSource (out, in))
+        if (! m.addSource (out, in))
         {
             error = "routing: route " + juce::String (out) + " <- " + juce::String (in) + " is out of range";
             return std::nullopt;

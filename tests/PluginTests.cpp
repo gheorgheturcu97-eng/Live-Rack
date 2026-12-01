@@ -189,12 +189,80 @@ public:
             expect (m.sendInputTo (0, 20));           // moves, does not duplicate
             expectEquals (m.getSource (16), ChannelMap::kUnmapped);
             expectEquals (m.getSource (20), 0);
-            expect (m.sendInputTo (1, 20));           // input 1 takes output 20 over
-            expectEquals (m.getFirstOutputFor (0), ChannelMap::kUnmapped);
+            expect (m.sendInputTo (1, 20));           // input 1 joins output 20: now a mix of 0 + 1
+            expectEquals (m.getFirstOutputFor (0), 20);
+            expectEquals (m.getNumSources (20), 2);
             expect (m.sendInputTo (1, ChannelMap::kUnmapped));
+            expectEquals (m.getNumSources (20), 1);
+            expect (m.sendInputTo (0, ChannelMap::kUnmapped));
             expectEquals (m.getNumRoutedOutputs(), 0);
             expect (! m.sendInputTo (kMaxChannels, 0));
             expect (! m.sendInputTo (0, kMaxChannels));
+        }
+
+        beginTest ("mix bus: several channels sent to one output are summed (vocals -> 31, instruments -> 32)");
+        {
+            Fixture f;
+            ChannelMap m;
+            for (int ch : { 0, 1, 2 }) m.sendInputTo (ch, 6); // "vocals"
+            for (int ch : { 3, 4 })    m.sendInputTo (ch, 7); // "instruments"
+            f.processor.setRouting (m);
+            f.rack.insertInstance (0, gainPlugin (0.5f));      // processing on one vocal before the mix
+            Block b;
+            b.run (f.processor);
+            using test::inputDcValue;
+            expectWithinAbsoluteError (b.outValue (6), inputDcValue (0) * 0.5f + inputDcValue (1) + inputDcValue (2), 1e-6f);
+            expectWithinAbsoluteError (b.outValue (7), inputDcValue (3) + inputDcValue (4), 1e-6f);
+            expectEquals (b.outValue (0), 0.0f);
+
+            // JSON round trip keeps the mix
+            juce::String err;
+            auto parsed = ChannelMap::fromVar (juce::JSON::parse (juce::JSON::toString (m.toVar())), err);
+            expect (parsed.has_value() && *parsed == m, err);
+        }
+
+        beginTest ("channel level: applied before the mix, ramped (no step), persisted");
+        {
+            Fixture f;
+            ChannelMap m;
+            m.sendInputTo (0, 6);
+            m.sendInputTo (1, 6);
+            f.processor.setRouting (m);
+            using test::inputDcValue;
+            Block b;
+            b.run (f.processor);
+
+            f.rack.setChannelGainDb (0, -6.0f);
+            const float g = juce::Decibels::decibelsToGain (-6.0f);
+            b.run (f.processor); // ramp block
+            const float first = b.out.getSample (6, 0), last = b.outValue (6);
+            const float start = inputDcValue (0) + inputDcValue (1), end = inputDcValue (0) * g + inputDcValue (1);
+            expect (first < start && first > end, "ramp starts near the old level");
+            expectWithinAbsoluteError (last, end, 1e-6f, "ramp ends at the new level");
+            b.run (f.processor);
+            expectWithinAbsoluteError (b.out.getSample (6, 0), end, 1e-6f, "steady after the ramp");
+
+            f.rack.setChannelGainDb (1, -100.0f); // off
+            b.run (f.processor);
+            b.run (f.processor);
+            expectWithinAbsoluteError (b.outValue (6), inputDcValue (0) * g, 1e-6f);
+
+            auto saved = juce::JSON::parse (juce::JSON::toString (f.rack.toVar()));
+            Fixture g2;
+            g2.rack.restoreFromVar (saved);
+            expectWithinAbsoluteError (g2.rack.getChannelGainDb (0), -6.0f, 1e-4f);
+            expectEquals (g2.rack.getChannelGainDb (1), -100.0f);
+            expectEquals (g2.processor.getChannelGain (1), 0.0f);
+
+            long audioHeapOps = 0;
+            for (int i = 0; i < 20; ++i)
+            {
+                f.rack.setChannelGainDb (0, (float) -i);    // control thread
+                test::ScopedAllocationCounter counter;        // audio side only
+                b.run (f.processor);
+                audioHeapOps += counter.count();
+            }
+            expectEquals (audioHeapOps, 0L, "mixing with ramped level changes allocates nothing");
         }
 
         beginTest ("plugin on one channel processes only that channel");

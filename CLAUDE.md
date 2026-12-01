@@ -51,9 +51,9 @@ CI: `.github/workflows/build.yml` builds + tests Windows (MSVC) and macOS on eve
 ```
 src/engine/    Module A, audio engine (no GUI deps)
   AudioEngine          device open/close, device guard, same-device reconnect, status, onPrepareProcessing hook
-  PassthroughProcessor RT path: input meters -> per-channel plugin chain -> routing -> mute -> output meters
+  PassthroughProcessor RT path: input meters -> per-channel plugin chain -> channel level (ramped) -> mix/routing -> mute -> output meters
   RtExchange           lock-free snapshot hand-off control -> audio thread (retired objects freed on message thread)
-  ChannelMap           output<-input routing; sendInputTo() for input-centric edits
+  ChannelMap           output <- SUM of inputs (source bitmask per output); sendInputTo() adds to a mix
   ChannelChains        PluginSlot / ChainSnapshot
   MeterBank, MeterMath, PerformanceMonitor, EngineConfig, DeviceDiscovery
 src/plugins/   Module B control side: ChannelFxRack (chains, bypass, names, persistence, async restore);

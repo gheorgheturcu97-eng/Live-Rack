@@ -56,6 +56,10 @@ public:
     void setChannelBypassed (int channel, bool shouldBypass);
     bool isChannelBypassed (int channel) const;
 
+    /** Channel level in dB (-inf..+12); -100 or below = off. */
+    void setChannelGainDb (int channel, float gainDb);
+    float getChannelGainDb (int channel) const;
+
     void setChannelName (int channel, const juce::String& name);
     juce::String getChannelName (int channel) const;
 
@@ -94,6 +98,7 @@ private:
     std::array<std::vector<SlotPtr>, kMaxChannels> chains;
     std::array<juce::String, kMaxChannels> names;
     std::array<bool, kMaxChannels> bypassed {};
+    std::array<float, kMaxChannels> gainsDb {};
 
     std::shared_ptr<bool> alive = std::make_shared<bool> (true); // guards async callbacks
 };

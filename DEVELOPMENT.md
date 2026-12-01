@@ -13,6 +13,12 @@ Implemented:
 - App: Channels tab, chain editor window, plugin editor windows (generic editor fallback), plugin manager with explicit Scan buttons and dead-man's-pedal blacklist, autosave.
 - Tests: 15 new test groups with in-memory test plugins (see TESTING.md).
 
+Mix buses + channel levels (2026-12-01): routing is now output <- SUM of inputs (64-bit source
+mask per output). "Send to" adds a channel to an output's mix, so e.g. all vocals -> Out 31 and
+all instruments -> Out 32 are summed in LiveRig. Per-channel Level (-60..+12 dB, off) applied after
+the plugin chain, ramped over one block on change; persisted. No bus processing / bus faders yet;
+summed outputs can exceed 0 dBFS (watch the output clip lamps).
+
 Built-in vocal effects (`src/plugins/BuiltinPlugins`, format "LiveRig", always available, also on Windows):
 LR Gate, LR Voice EQ (24 dB/oct HPF + low shelf + presence peak + air shelf), LR De-Esser
 (dynamic band reduction), LR Compressor (soft knee, stereo-linked), LR Reverb (juce::Reverb).
