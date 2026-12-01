@@ -9,7 +9,7 @@ placeholder classes until they are implemented.
 | Module | Responsibility | Status | Code |
 |---|---|---|---|
 | A — Audio Engine | device I/O, routing, metering, performance monitoring, device supervision | **Phase 1 implemented** | `src/engine/` |
-| B — Plugin Host | AU / VST3 scanning, hosting, state, latency | planned (Phase 3) | — |
+| B — Plugin Host | AU / VST3 scanning, hosting, state, latency | **Phase 3 core implemented**: per-channel chains, persistence | `src/plugins/`, `src/app/PluginCatalog`, `src/app/ChannelsPanel` |
 | C — PA Guard | peak detection, limiter, emergency mute | planned (Phase 5); output mute exists | — |
 | D — Broadcast Engine | independent broadcast mix | planned (Phase 7) | — |
 | E — Network Audio | Dante / network transport investigation | planned (Phase 8) | — |
@@ -35,17 +35,20 @@ Core Audio I/O thread
                            │  anything else gets silence
                            ▼
                          PassthroughProcessor::process
-                           1. input meters (pre-routing)
-                           2. alias guard (copies inputs to preallocated scratch if driver aliases buffers)
-                           3. routing: out[o] = in[map[o]] or silence; mute => silence; every output written
+                           1. input meters (pre-processing)
+                           2. per input channel: plugin chain (ChainSnapshot) unless empty / channel-bypassed,
+                              into preallocated per-channel buffers; else dry (alias-safe copy if needed)
+                           3. routing: out[o] = src[map[o]] or silence; mute => silence; every output written
                            4. output meters (post-mute)
                            ▼
                          PerformanceMonitor::recordCallback (DSP load, callback intervals)
 ```
 
-Later phases insert per-channel processing between steps 2 and 3. The plan is
-an immutable processing-graph snapshot published through the same `RtExchange`
-mechanism.
+Plugin chains are an immutable `ChainSnapshot` (shared_ptr<PluginSlot> per
+plugin) published through `RtExchange`. The last reference to a removed plugin
+is always dropped in `collectGarbage()` on the message thread, never on the
+audio thread. Plugins are prepared before publication and re-prepared only
+from `AudioEngine::onPrepareProcessing`, which runs while the device is closed.
 
 ## Threads and real-time rules
 
@@ -116,11 +119,10 @@ and determines the default routing (none) and the "split" preset.
 
 ## Planned design notes (not implemented)
 
-- **Plugin hosting (B):** `juce::AudioPluginFormatManager` with AU + VST3.
-  Scanning happens out of process (JUCE's `PluginDirectoryScanner` with a
-  child-process scanner) so a crashing plugin can't take down the engine.
-  Plugin instances still run **in process**, so a crashing plugin *will* crash
-  the app. That is not crash isolation.
+- **Plugin hosting (B), next steps:** out-of-process scanning; investigate
+  out-of-process hosting for crash isolation (costs latency). Today scanning and
+  plugins are in-process; the dead-man's-pedal only prevents a repeat crash
+  on the next scan.
 - **Parallel processing:** per-channel chains are independent and can be
   spread over worker threads joined to the device's `AudioWorkgroup` (JUCE
   exposes `AudioIODevice::getWorkgroup()` on macOS).

@@ -24,6 +24,15 @@ C++20 · JUCE 9.0.6 · Core Audio / ASIO / WASAPI · CMake. Not a DAW.
 - Last configuration and routing saved and restored
 - `liverig-probe`: headless device listing and passthrough runs for hardware testing
 
+## Plugins per channel (Phase 3, started)
+
+- **Channels** tab: for every input channel: name, **FX** (plugin chain), **BYP** (bypass processing, dry signal passes), **Send to** (device output).
+- **FX** opens the channel's chain: *+ Add plugin*, *Edit* (plugin window), *BYP* per plugin, reorder (▲▼), remove (✕), *Clear chain*. Shows the reported plugin latency.
+- **Plugins** button: plugin manager. Press *Scan AudioUnit* / *Scan VST3* once after installing plugins.
+- Chains, plugin settings and channel names are saved (on every edit, every 60 s, and at quit) and restored at start.
+- Plugins are hosted mono (or stereo with the outputs averaged to mono if a plugin has no mono mode). Instruments are refused.
+- Plugins run **inside** LiveRig: a plugin that crashes takes LiveRig down. Keep the mixer's "DIRECT / NO MAC" scene ready.
+
 ## Platforms
 
 | | macOS | Windows |
@@ -35,9 +44,10 @@ C++20 · JUCE 9.0.6 · Core Audio / ASIO / WASAPI · CMake. Not a DAW.
 | Buffer size | set in LiveRig | usually set in the **ASIO driver panel** ("Driver panel" button). LiveRig warns if the driver runs at a different size. |
 | Compiler | Xcode 16+ (Apple Clang) | **Visual Studio 2022** (MSVC). MinGW is not supported by JUCE. |
 
-Status: macOS app built and launched on the target Mac mini (QU-32 seen as
-"QU-32 Audio"). Windows build: CI recipe ready (`.github/workflows/build.yml`),
-**not yet compiled with MSVC nor run on Windows**.
+Status: macOS app built and run on the target Mac mini; QU-32 seen as
+"QU-32 Audio" and input signal confirmed by the user. Windows: **builds and
+passes the automated tests with MSVC on GitHub Actions**; not yet run on a
+Windows PC with the QU-32.
 
 ## Requirements
 

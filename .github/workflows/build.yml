@@ -9,6 +9,7 @@ jobs:
   windows:
     name: Windows x64 (MSVC, ASIO + WASAPI)
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - name: Configure
@@ -31,7 +32,9 @@ jobs:
 
   macos:
     name: macOS arm64 (Apple Clang, Core Audio)
-    runs-on: macos-15
+    runs-on: macos-latest
+    timeout-minutes: 90
+    continue-on-error: true   # macOS runners can queue for a long time; the Mac build is also done locally
     steps:
       - uses: actions/checkout@v5
       - name: Configure

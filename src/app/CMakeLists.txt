@@ -11,12 +11,15 @@ target_sources(LiveRig PRIVATE
     Main.cpp
     MainComponent.cpp
     LiveRigLookAndFeel.cpp
+    PluginCatalog.cpp
+    ChannelsPanel.cpp
     MeterBankComponent.cpp
     RoutingPanel.cpp)
 
 liverig_add_engine(LiveRig)
 
-target_link_libraries(LiveRig PRIVATE juce::juce_gui_basics juce::juce_graphics juce::juce_data_structures)
+target_link_libraries(LiveRig PRIVATE juce::juce_gui_basics juce::juce_gui_extra juce::juce_graphics
+                                      juce::juce_data_structures juce::juce_audio_processors)
 
 target_compile_definitions(LiveRig PRIVATE
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:LiveRig,JUCE_PRODUCT_NAME>"

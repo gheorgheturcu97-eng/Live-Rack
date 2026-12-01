@@ -5,3 +5,6 @@ juce_add_console_app(liverig_probe PRODUCT_NAME "liverig-probe")
 
 target_sources(liverig_probe PRIVATE ProbeMain.cpp)
 liverig_add_engine(liverig_probe)
+
+# Binary is called liverig-probe(.exe) on every platform.
+set_target_properties(liverig_probe PROPERTIES OUTPUT_NAME "liverig-probe")

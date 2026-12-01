@@ -16,7 +16,8 @@ set(LIVERIG_ENGINE_SOURCES
     ${LIVERIG_SRC_DIR}/engine/EngineConfig.cpp
     ${LIVERIG_SRC_DIR}/engine/DeviceDiscovery.cpp
     ${LIVERIG_SRC_DIR}/engine/AudioEngine.cpp
-    ${LIVERIG_SRC_DIR}/session/SettingsStore.cpp)
+    ${LIVERIG_SRC_DIR}/session/SettingsStore.cpp
+    ${LIVERIG_SRC_DIR}/plugins/ChannelFxRack.cpp)
 
 function(liverig_add_engine target)
     target_sources(${target} PRIVATE ${LIVERIG_ENGINE_SOURCES})
@@ -27,6 +28,7 @@ function(liverig_add_engine target)
             juce::juce_events
             juce::juce_audio_basics
             juce::juce_audio_devices
+            juce::juce_audio_processors_headless
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
@@ -35,6 +37,9 @@ function(liverig_add_engine target)
         JUCE_WEB_BROWSER=0
         JUCE_STRICT_REFCOUNTEDPOINTER=1
         JUCE_MODAL_LOOPS_PERMITTED=1
+        # Plugin hosting (Module B): VST3 everywhere, Audio Units on macOS.
+        JUCE_PLUGINHOST_VST3=1
+        $<$<PLATFORM_ID:Darwin>:JUCE_PLUGINHOST_AU=1>
         # Windows: ASIO (pro drivers, e.g. Allen & Heath Qu ASIO) + WASAPI.
         # JUCE 9 bundles the Steinberg ASIO headers (GPLv3). DirectSound off:
         # its latency is unsuitable for live use.

@@ -39,6 +39,23 @@ Categories: `Engine` (unit), `Session` (unit), `Integration`.
 Heap operations are counted by replacing global `operator new/delete` in the
 test binary (`tests/AllocationTracker.cpp`), per thread.
 
+### Plugin-chain tests (`tests/PluginTests.cpp`)
+
+In-memory **test** plugins (gain/offset, stereo-only, instrument, latency).
+Verified: input-centric routing (`sendInputTo`); a plugin affects only its
+channel; processed channel sent to another output; chain order and reordering;
+live plugin and channel bypass; removal restores dry; stereo-only plugins
+(dual-mono in, averaged out); mono preferred; instruments rejected; prepared
+before insertion and re-prepared on spec change; latency sum; **no heap
+operations in LiveRig code with 16 plugins active**; oversize blocks pass dry
+and are counted; persistence round trip through JSON (names, bypass, order,
+plugin state) with a missing plugin reported; on a streaming virtual device:
+processed channel 1 arrives on output 17, 20× add/remove churn while
+streaming, re-prepare on reopen at 128 samples, every plugin freed, **none
+destroyed off the message thread**.
+
+**Not covered:** any real AU / VST3 plugin.
+
 ### Integration tests (`tests/EngineIntegrationTests.cpp`)
 
 These use the real `juce::AudioDeviceManager` and `AudioEngine` with a
@@ -73,7 +90,9 @@ had no inputs. That was fixed.)
 | Release build (GCC 13, `-O3 -flto`), all targets | builds, 0 errors; no warnings from project sources |
 | `ctest` Debug | 3/3 passed |
 | `ctest` Release | 3/3 passed |
-| Full suite, Release | **508 assertions passed, 0 failed, 48 test groups** |
+| Full suite, Release | 508 assertions passed, 0 failed, 48 test groups (Phase 1) |
+| Full suite after Windows + plugin work | **585 assertions passed, 0 failed, 65 test groups**, 5 consecutive runs |
+| **Windows x64, MSVC, GitHub Actions** | configure + build + ctest **passed** (run on commit c5e8309; packaging step then fixed) |
 | Integration repeated 20× (Release) | 20/20 passed |
 | Full suite under **ThreadSanitizer** (GCC, Debug) | 508 passed, **0 TSan warnings** |
 | `liverig-probe list` | runs; reports ALSA with no devices (VM has no audio hardware) |
@@ -85,7 +104,7 @@ DSP load for 32×32 passthrough averaged roughly 0.4-2 % of the buffer period.
 
 ## Not performed
 
-- Any build with Xcode / Apple Clang / macOS SDK, any run on macOS
+- Automated tests on macOS (the user built and ran the app; ctest results on the Mac not yet reported)
 - Core Audio device open, real passthrough, real meters
 - QU-32 detection by real device name; QU-32 32×32 USB routing
 - Buffer sizes 32/64/128/256 on real hardware; xrun behaviour; long-run stability
@@ -94,6 +113,10 @@ DSP load for 32×32 passthrough averaged roughly 0.4-2 % of the buffer period.
 - GUI interaction tests (only launch + render checked)
 
 These are scheduled in docs/HARDWARE_VALIDATION.md.
+
+Fixed test flake: the RtExchange stress test could finish before the reader
+thread was scheduled on 2-core machines ("reads > 0" failed). The writer now
+waits for the reader.
 
 ## Known limitations of the tests
 

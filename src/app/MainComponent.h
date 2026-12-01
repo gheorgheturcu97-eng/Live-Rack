@@ -1,6 +1,8 @@
 #pragma once
 
+#include "ChannelsPanel.h"
 #include "MeterBankComponent.h"
+#include "PluginCatalog.h"
 #include "RoutingPanel.h"
 
 #include "engine/AudioEngine.h"
@@ -43,12 +45,14 @@ private:
     juce::AudioDeviceManager deviceManager;
     AudioEngine engine { deviceManager };
     SettingsStore settingsStore { SettingsStore::defaultLocation() };
+    PluginCatalog catalog;
+    ChannelFxRack rack { engine.getProcessor(), catalog.makeFactory() };
 
     juce::Label typeLabel { {}, "Driver" }, inputLabel { {}, "Input device" }, outputLabel { {}, "Output device" },
                 rateLabel { {}, "Sample rate" }, bufferLabel { {}, "Buffer (samples)" };
     juce::ComboBox typeBox, inputBox, outputBox, rateBox, bufferBox;
     juce::TextButton rescanButton { "Rescan" }, openButton { "Open device" }, closeButton { "Stop" },
-                     driverPanelButton { "Driver panel" };
+                     driverPanelButton { "Driver panel" }, pluginsButton { "Plugins" };
     juce::ToggleButton autoReconnectToggle { "Auto-reconnect same device" }, startMutedToggle { "Start muted" };
 
     juce::TextButton muteButton;
@@ -59,6 +63,9 @@ private:
     MeterBankComponent inputMeters  { engine.getProcessor().getInputMeters(),  "INPUTS (from device)" };
     MeterBankComponent outputMeters { engine.getProcessor().getOutputMeters(), "OUTPUTS (to device, post-mute)" };
     RoutingPanel routingPanel;
+    ChannelsPanel channelsPanel { engine, rack, catalog };
+    juce::TabbedComponent tabs { juce::TabbedButtonBar::TabsAtTop };
+    int autosaveCounter = 0;
 
     juce::Rectangle<int> devicePanelArea, statusPanelArea;
 

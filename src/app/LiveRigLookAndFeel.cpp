@@ -259,6 +259,34 @@ void LiveRigLookAndFeel::drawScrollbar (juce::Graphics& g, juce::ScrollBar&, int
 }
 
 //==============================================================================
+void LiveRigLookAndFeel::drawTabButton (juce::TabBarButton& button, juce::Graphics& g, bool over, bool)
+{
+    auto r = button.getLocalBounds().toFloat().reduced (3.0f, 3.0f);
+    const bool front = button.isFrontTab();
+    juce::Path body;
+    body.addRoundedRectangle (r, r.getHeight() * 0.5f);
+
+    g.setColour ((front ? P::brass.withAlpha (0.45f) : juce::Colours::white.withAlpha (over ? 0.10f : 0.05f)));
+    g.fillPath (body);
+    {
+        juce::Graphics::ScopedSaveState s (g);
+        g.reduceClipRegion (body);
+        auto top = r.withHeight (r.getHeight() * 0.5f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (front ? 0.3f : 0.12f), top.getX(), top.getY(),
+                                                 juce::Colours::white.withAlpha (0.0f), top.getX(), top.getBottom(), false));
+        g.fillRect (top);
+    }
+    g.setColour (P::brass.withAlpha (front ? 0.8f : 0.3f));
+    g.strokePath (body, juce::PathStrokeType (1.0f));
+
+    juce::Font f (juce::FontOptions (12.0f, juce::Font::bold));
+    f.setExtraKerningFactor (0.1f);
+    g.setFont (f);
+    g.setColour (front ? juce::Colours::white : P::cream.withAlpha (0.75f));
+    g.drawText (button.getButtonText().toUpperCase(), r, juce::Justification::centred);
+}
+
+//==============================================================================
 void LiveRigLookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, int height, juce::TextEditor&)
 {
     // Vintage amber display behind dark smoked glass.

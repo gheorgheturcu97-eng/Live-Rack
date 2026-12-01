@@ -52,6 +52,33 @@ void ChannelMap::clear() noexcept
     sources.fill (static_cast<std::int16_t> (kUnmapped));
 }
 
+int ChannelMap::getFirstOutputFor (int inputChannel) const noexcept
+{
+    if (! inRange (inputChannel))
+        return kUnmapped;
+
+    for (int out = 0; out < kMaxChannels; ++out)
+        if (sources[(size_t) out] == inputChannel)
+            return out;
+
+    return kUnmapped;
+}
+
+bool ChannelMap::sendInputTo (int inputChannel, int outputChannel) noexcept
+{
+    if (! inRange (inputChannel) || (outputChannel != kUnmapped && ! inRange (outputChannel)))
+        return false;
+
+    for (auto& s : sources)
+        if (s == inputChannel)
+            s = static_cast<std::int16_t> (kUnmapped);
+
+    if (outputChannel != kUnmapped)
+        sources[(size_t) outputChannel] = static_cast<std::int16_t> (inputChannel);
+
+    return true;
+}
+
 int ChannelMap::getNumRoutedOutputs() const noexcept
 {
     int n = 0;

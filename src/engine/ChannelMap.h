@@ -45,6 +45,15 @@ public:
 
     void clear() noexcept;
 
+    /** Lowest output fed by this input, or kUnmapped. */
+    int getFirstOutputFor (int inputChannel) const noexcept;
+
+    /** Input-centric edit ("send this channel to output N"): removes every
+        route from inputChannel, then routes it to outputChannel (kUnmapped =
+        send nowhere). Any input previously feeding outputChannel loses it.
+        Returns false (map unchanged) if an index is out of range. */
+    bool sendInputTo (int inputChannel, int outputChannel) noexcept;
+
     int getNumRoutedOutputs() const noexcept;
 
     /** Problems this map would have on a device with the given channel counts.

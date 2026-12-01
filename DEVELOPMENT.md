@@ -1,6 +1,24 @@
 # Development status
 
-**Current phase: 1 — Working audio engine foundation.**
+**Current phase: 3 (plugin hosting) started at the user's request, after the
+Phase 1 input path was confirmed on the Mac.** Phase 1 items still open are
+listed below; Phase 2 (multichannel features) is partly covered by the
+Channels tab (names, bypass, routing).
+
+## Phase 3 — plugin hosting (2026-12-01)
+
+Implemented:
+- `ChannelFxRack` (Module B control side): per-input-channel chains, add (async), insert, remove, reorder, per-plugin bypass, channel bypass, names, latency sum, JSON persistence of descriptions + plugin state, sequential restore with error report for missing plugins.
+- Real-time path: chains published as immutable snapshots (same `RtExchange` as routing); plugins prepared before publication; re-prepared only while the device is closed (`AudioEngine::onPrepareProcessing`); destroyed only on the message thread. Mono hosting, stereo-only plugins fed dual-mono and averaged.
+- App: Channels tab, chain editor window, plugin editor windows (generic editor fallback), plugin manager with explicit Scan buttons and dead-man's-pedal blacklist, autosave.
+- Tests: 15 new test groups with in-memory test plugins (see TESTING.md).
+
+Not yet done / limits:
+- **No real AU/VST3 plugin has been loaded yet.** Compatibility unknown until tested on the Mac with the plugins actually used.
+- No crash isolation: plugins are in-process.
+- No latency compensation between channels (each processed channel is independent; reported latency shown).
+- No per-plugin CPU measurement; overall engine DSP load includes plugins.
+- No presets / chain copy-paste yet (Phase 4).
 Software side implemented and tested on Linux. **macOS build and QU-32
 hardware validation pending.** Phase 1 is *not* complete until those pass.
 Phase 2 must not start before then.
@@ -22,8 +40,8 @@ Phase 2 must not start before then.
 
 | Platform | Status |
 |---|---|
-| macOS arm64 (Mac mini M4 Pro) | **Built and launched by the user.** Core Audio lists the mixer as **"QU-32 Audio"**, 32 in / 32 out, 48000 Hz and 64-sample buffer offered. Device open / passthrough not yet reported. |
-| Windows x64 | Code ready: ASIO + WASAPI enabled, A&H Qu ASIO driver-name detection, "Driver panel" button, driver-side buffer/rate change warning, MSVC static runtime, CI workflow. **Not compiled with MSVC yet; not run on Windows.** Attempted MinGW cross-compile: rejected by JUCE (`MinGW is not supported`), so the Windows build needs MSVC (local VS 2022 or GitHub Actions). |
+| macOS arm64 (Mac mini M4 Pro) | **Built and run by the user.** Core Audio lists the mixer as **"QU-32 Audio"**, 32 in / 32 out, 48000 Hz and 64-sample buffer offered. **User confirmed input signal arrives.** Output path, stability and latency not yet tested. |
+| Windows x64 | ASIO + WASAPI, A&H Qu ASIO driver-name detection, "Driver panel" button, driver-side buffer/rate change warning, MSVC static runtime. **Builds with MSVC and all automated tests pass on GitHub Actions (windows-latest).** Not yet run on a Windows PC with the QU-32. Attempted MinGW cross-compile: rejected by JUCE (`MinGW is not supported`), so the Windows build needs MSVC (local VS 2022 or GitHub Actions). |
 | Linux x86_64 (dev VM) | builds, all tests pass (522 assertions) |
 
 ## Implemented (Phase 0 + Phase 1 software)

@@ -62,6 +62,7 @@ public:
         bool hasControlPanel = false;      ///< running device offers a driver settings panel (ASIO)
         std::uint64_t unauthorisedBlocks = 0; ///< blocks silenced because the device was not the chosen one
         std::uint64_t silencedBlocks = 0;
+        std::uint64_t chainSkippedBlocks = 0;
         int reconnectCount = 0;
 
         juce::String lastError;
@@ -124,6 +125,11 @@ public:
 
     /** Minimum time between automatic reconnect attempts. */
     void setReconnectIntervalMs (int ms) noexcept { reconnectIntervalMs = ms; }
+
+    /** Called on the message thread while the device is CLOSED, just before a
+        device is opened with this sample rate and buffer size. Hosted
+        plugins are (re)prepared here, when the audio thread can't use them. */
+    std::function<void (double sampleRate, int bufferSize)> onPrepareProcessing;
 
     /** Called on the message thread after state changes. */
     std::function<void()> onStateChanged;

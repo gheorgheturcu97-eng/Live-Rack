@@ -18,7 +18,7 @@ MainComponent::MainComponent()
     for (auto* c : { &typeBox, &inputBox, &outputBox, &rateBox, &bufferBox })
         addAndMakeVisible (*c);
 
-    for (auto* b : { &rescanButton, &openButton, &closeButton, &driverPanelButton, &muteButton, &resetClipsButton, &resetPeaksButton })
+    for (auto* b : { &rescanButton, &openButton, &closeButton, &driverPanelButton, &pluginsButton, &muteButton, &resetClipsButton, &resetPeaksButton })
         addAndMakeVisible (*b);
 
     addAndMakeVisible (autoReconnectToggle);
@@ -37,7 +37,22 @@ MainComponent::MainComponent()
 
     addAndMakeVisible (inputMeters);
     addAndMakeVisible (outputMeters);
-    addAndMakeVisible (routingPanel);
+    tabs.setTabBarDepth (30);
+    tabs.setOutline (0);
+    tabs.addTab ("Channels", juce::Colours::transparentBlack, &channelsPanel, false);
+    tabs.addTab ("Outputs", juce::Colours::transparentBlack, &routingPanel, false);
+    addAndMakeVisible (tabs);
+
+    pluginsButton.setTooltip ("Scan and manage installed AU / VST3 plugins");
+    pluginsButton.onClick = [this] { catalog.showManagerWindow(); };
+
+    engine.onPrepareProcessing = [this] (double sr, int bs) { rack.setProcessingSpec (sr, bs); };
+    rack.onChanged = [this] { channelsPanel.refresh(); };
+    channelsPanel.onEdited = [this]
+    {
+        routingPanel.setMap (engine.getRouting());
+        saveSettings();
+    };
 
     typeBox.onChange   = [this] { refreshDevices(); };
     inputBox.onChange  = [this] { refreshCapabilities(); };
@@ -80,6 +95,7 @@ MainComponent::MainComponent()
     routingPanel.onMapChanged = [this] (const ChannelMap& map)
     {
         engine.setRouting (map);
+        channelsPanel.refresh();
         saveSettings();
     };
 
@@ -97,8 +113,16 @@ MainComponent::MainComponent()
 MainComponent::~MainComponent()
 {
     stopTimer();
+    saveSettings();                 // includes plugin states
     engine.onStateChanged = nullptr;
     engine.close();
+
+    // Release plugins (editors first) while the plugin formats still exist.
+    channelsPanel.closeAllWindows();
+    rack.onChanged = nullptr;
+    for (int ch = 0; ch < kMaxChannels; ++ch)
+        rack.clearChannel (ch);
+    engine.getProcessor().flushWhileStopped();
 }
 
 //==============================================================================
@@ -137,6 +161,19 @@ void MainComponent::restoreSettings()
         uiMessage = "Saved device was not opened: " + r.getErrorMessage() + ". Nothing else was opened.";
     else
         uiMessage = "Reopened saved device " + juce::String (c.startMuted ? "(outputs muted)." : "(outputs NOT muted).");
+
+    // Plugin chains (loaded one after another, asynchronously).
+    if (! settings->channels.isVoid())
+    {
+        juce::Component::SafePointer<MainComponent> safe (this);
+        rack.restoreFromVar (settings->channels, [safe] (juce::StringArray errors)
+        {
+            if (safe == nullptr) return;
+            if (! errors.isEmpty())
+                safe->uiMessage = "Some plugins were not restored: " + errors.joinIntoString ("; ");
+            safe->channelsPanel.refresh();
+        });
+    }
 }
 
 void MainComponent::saveSettings()
@@ -148,6 +185,7 @@ void MainComponent::saveSettings()
     AppSettings s;
     s.engine = status.config;
     s.routing = engine.getRouting();
+    s.channels = rack.toVar();
 
     if (auto r = settingsStore.save (s); r.failed())
         uiMessage = "Could not save settings: " + r.getErrorMessage();
@@ -265,6 +303,7 @@ void MainComponent::refreshCapabilities()
     inputMeters.setNumChannels (caps->numInputs());
     outputMeters.setNumChannels (caps->numOutputs());
     routingPanel.setChannelCounts (caps->numInputs(), caps->numOutputs());
+    channelsPanel.setChannelCounts (caps->numInputs(), caps->numOutputs());
 }
 
 //==============================================================================
@@ -303,6 +342,7 @@ void MainComponent::updateControls()
         inputMeters.setNumChannels (st.numInputs);
         outputMeters.setNumChannels (st.numOutputs);
         routingPanel.setChannelCounts (st.numInputs, st.numOutputs);
+        channelsPanel.setChannelCounts (st.numInputs, st.numOutputs);
     }
 
     const bool muted = engine.isOutputMuted();
@@ -317,6 +357,13 @@ void MainComponent::updateControls()
 void MainComponent::timerCallback()
 {
     updateStatusText();
+
+    // Plugin parameters change without notifying us: autosave every 60 s.
+    if (++autosaveCounter >= 4 * 60)
+    {
+        autosaveCounter = 0;
+        saveSettings();
+    }
 }
 
 void MainComponent::updateStatusText()
@@ -352,6 +399,12 @@ void MainComponent::updateStatusText()
           << "   max callback interval " << juce::String (st.perf.maxIntervalMs, 2) << " ms"
           << "   callbacks " << (juce::int64) st.perf.callbacks << "\n";
 
+        s << "Plugins loaded: " << rack.getTotalNumPlugins()
+          << " (run inside LiveRig: a crashing plugin stops the app)";
+        if (st.chainSkippedBlocks > 0)
+            s << "   chains skipped (block too large): " << (juce::int64) st.chainSkippedBlocks;
+        s << "\n";
+
         if (st.unauthorisedBlocks > 0)
             s << "Blocks silenced for a device the user did not choose: " << (juce::int64) st.unauthorisedBlocks << "\n";
     }
@@ -386,7 +439,7 @@ void MainComponent::resized()
     auto panel = devicePanelArea.reduced (14, 10);
     auto labels = panel.removeFromTop (18);
     auto row = panel.removeFromTop (30);
-    const int w = (row.getWidth() - 4 * 90 - 20) / 5;
+    const int w = (row.getWidth() - 5 * 90 - 20) / 5;
 
     auto place = [&] (juce::Label& l, juce::Component& c, int width)
     {
@@ -402,6 +455,7 @@ void MainComponent::resized()
     openButton.setBounds (row.removeFromLeft (90).reduced (2, 0));
     closeButton.setBounds (row.removeFromLeft (90).reduced (2, 0));
     driverPanelButton.setBounds (row.removeFromLeft (90).reduced (2, 0));
+    pluginsButton.setBounds (row.removeFromLeft (90).reduced (2, 0));
 
     panel.removeFromTop (8);
 
@@ -416,7 +470,7 @@ void MainComponent::resized()
     area.removeFromTop (12);
 
     // Right: routing. Left: status + meters.
-    routingPanel.setBounds (area.removeFromRight (300));
+    tabs.setBounds (area.removeFromRight (480));
     area.removeFromRight (12);
 
     statusPanelArea = area.removeFromTop (136);

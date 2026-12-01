@@ -189,11 +189,20 @@ public:
                     }
                 });
 
+                // Make sure the reader is actually running (2-core CI machines
+                // may not schedule it before the writer finishes otherwise).
+                while (reads.load() == 0)
+                    std::this_thread::yield();
+
                 for (int i = 1; i <= 20000; ++i)
                 {
                     ex.publish (std::make_unique<Snapshot> (i));
                     if (i % 7 == 0) ex.collectGarbage();
                 }
+
+                const long readsAtEnd = reads.load();
+                while (reads.load() < readsAtEnd + 100)
+                    std::this_thread::yield();
 
                 done = true;
                 audio.join();

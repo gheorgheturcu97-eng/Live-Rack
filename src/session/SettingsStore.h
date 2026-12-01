@@ -22,6 +22,7 @@ struct AppSettings
 
     EngineConfig engine;
     ChannelMap routing; // default: every output silent until the operator routes it
+    juce::var channels; // ChannelFxRack::toVar(): names, bypass, plugin chains + state (may be void)
 
     juce::String toJson() const;
     static std::optional<AppSettings> fromJson (const juce::String& json, juce::String& error);

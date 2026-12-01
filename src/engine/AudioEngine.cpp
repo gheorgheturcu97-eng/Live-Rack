@@ -135,6 +135,9 @@ juce::Result AudioEngine::openInternal (const EngineConfig& newConfig, bool isRe
     const bool previousMute = processor.isOutputMuted();
     closeDeviceInternal();
 
+    if (onPrepareProcessing)
+        onPrepareProcessing (newConfig.sampleRate, newConfig.bufferSize);
+
     // Normally a no-op (macOS has only "CoreAudio"). If the type changes JUCE
     // opens that type's default device; the guard keeps it silent until our
     // own setup replaces it.
@@ -388,6 +391,7 @@ AudioEngine::Status AudioEngine::getStatus() const
     s.outputMuted = processor.isOutputMuted();
     s.unauthorisedBlocks = unauthorisedBlocks.load();
     s.silencedBlocks = processor.getSilencedBlockCount();
+    s.chainSkippedBlocks = processor.getChainSkippedBlockCount();
     s.reconnectCount = reconnectCount;
     s.perf = perf.getSnapshot();
     s.qu32Detected = discovery::isLikelyQu32 (config.inputDevice) || discovery::isLikelyQu32 (config.outputDevice);

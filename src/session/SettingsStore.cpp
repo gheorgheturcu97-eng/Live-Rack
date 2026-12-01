@@ -9,6 +9,8 @@ juce::String AppSettings::toJson() const
     root->setProperty ("schemaVersion", kSchemaVersion);
     root->setProperty ("engine", engine.toVar());
     root->setProperty ("routing", routing.toVar());
+    if (! channels.isVoid())
+        root->setProperty ("channels", channels);
     return juce::JSON::toString (juce::var (root));
 }
 
@@ -45,6 +47,7 @@ std::optional<AppSettings> AppSettings::fromJson (const juce::String& json, juce
     AppSettings s;
     s.engine = *engine;
     s.routing = *routing;
+    s.channels = root.getProperty ("channels", juce::var());
     return s;
 }
 
